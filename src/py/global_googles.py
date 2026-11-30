@@ -19,10 +19,11 @@ from googleapiclient.errors import HttpError
 import googlemaps
 from googlemaps import places
 
+import desc_parsing_funcs as parse_funcs
 #
 #define a quick grammer for parsing addresses...
+"""
 import pyparsing as pp
-
 adg_st_wd  = pp.Word(pp.alphanums + "-'#")
 adg_st_nm  = pp.Combine(pp.OneOrMore(adg_st_wd),join_string=" ",adjacent=False)
 adg_st_no  = pp.Word(pp.nums + pp.alphas,min=1)
@@ -43,6 +44,7 @@ adg      = adg_street   + pp.Literal(",").suppress() + \
            adg_city     + pp.Literal(",").suppress() + \
            adg_us_state + adg_zip       + \
            pp.Optional(pp.Literal(",").suppress() + adg_ctry)
+"""
 
 # If modifying these scopes, delete the file token.json.
 GOOG_SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
@@ -79,7 +81,7 @@ def goog_init():
   print("Initializing googlemaps..")
   if os.path.exists("./.env"):
     load_dotenv()
-    gmaps_api_key = os.getenv("GOOG_MAPS_API_KEY")
+    gmaps_api_key = os.getenv("ENV_GOOG_MAPS_API_KEY")
     if not gmaps_api_key:
       raise ValueError("API KEY GOOG_MAPS_API_KEY not found. Check .env file")
     else:
@@ -118,33 +120,110 @@ def goog_init():
   print("Initialized google credentials for tiller data reader.")
 
 
+""" Get the address of a business from a short description
+    that starts with "Checkcard,....
 """
-------------------------------------------------------------------------------
-  Initialize the google credentials and objects for the tiller data reader.
-------------------------------------------------------------------------------
-"""
-def goog_get_business_address(bus_query : str = "Googleplex Mountain View"):
-  print(f"Getting business address of {bus_query}")
+def parse_checkcard(sdesc_chkcard : str = "Googleplex Mountain View"):
 
-  bus_name_req = {"textQuery": bus_query}
+  if not sdesc_chkcard.startswith("Checkcard,"):
+    return sdesc_chkcard,{} 
+
+  try:
+    bquery_parsed = parse_funcs.ckg.parse_string(sdesc_chkcard)
+    bquery_dict   = bquery_parsed.as_dict()
+    city_key      = "city_vrt" if "city_irl" not in bquery_dict else "city_irl"
+
+    bquery_txt = bquery_dict.get("bus_textnm","")
+    #print(f"!!! bquery_txt {bquery_txt} !!!")
+    if "city_irl" in bquery_dict:
+      bquery_txt+=f", {bquery_dict.get(city_key,"")}"
+      bquery_txt+=f", {bquery_dict.get("state","")}"
+
+    return bquery_txt,{
+                       "state"   : bquery_dict.get("state",""),
+                       "busnum"  : bquery_dict.get("bus_id_no",""),
+                       "bustxt"  : bquery_dict.get("bus_textnm",""),
+                       "buszip"  : bquery_dict.get("bus_zipcode",""),
+                        city_key : bquery_dict.get(city_key,"")
+                       }
+  except Exception as e:
+    print(f"Could not parse checkcard shrt_desc. Use as is.")
+
+  #Use the original 
+  return sdesc_chkcard,{} 
+
+"""
+ --------------------------------------------------------------------------------
+   Get the address of a business from a short description using Google Maps API
+ --------------------------------------------------------------------------------
+"""
+def goog_get_business_address(bus_desc : str = "Googleplex Mountain View"):
+  """ Get the address of a business from a short description 
+      using Google Maps API
+
+    Args:
+       bus_desc     : A short description of the business, usually 
+                      obtained from the short_description
+
+    Returns:
+        If failure  : An empty dictionary
+        If Success  : A dictionary containing the following keys
+                      {
+                        "busname" : ...
+                        "street"  : ...
+                        "city"    : ...
+                        "state"   : ...
+                        "zipcode" : ...
+                        "country" : ...
+                        "phoneno" : ""
+                      }
+    Raises:
+        Nothing
+  """
+  print(f"\nGetting business address of {bus_desc}")
+   
+  #If its the check card description use the parsed busname, 
+  # else use the given description
+  parsed_busnm,parsed_dict = parse_checkcard(bus_desc) \
+                             if bus_desc.startswith("Checkcard,") \
+                             else (bus_desc,{})
+
+  print(f"parsed_busnm\t{parsed_busnm}")
+  print(f"parsed_dict\t{parsed_dict}")
+    
+  has_irl_city = True if "city_irl" in parsed_dict  else False
+  bus_name_req = {"textQuery": parsed_busnm}
+  
+   #Make the query from Google Maps here.
+  #bus_name_req["textQuery"] = bquery_txt
   bus_query_res = requests.post(GOOG_MAPS_URL, json=bus_name_req, headers=GOOG_MAPS_HDR)
-
   print(f"Got response code {bus_query_res.status_code}")
   
   if(200 == bus_query_res.status_code):
       bus_query_data = bus_query_res.json()
       bus_places = bus_query_data.get("places",[])
-      print(f"Found {len(bus_places)} addresses for bus_name {bus_query}")
-      if(0 < len(bus_places)):
+      #print(f"Found {len(bus_places)} addresses for bus_name {bus_query}")
+      print(f"Found {len(bus_places)} addresses for bus_name  {bus_name_req["textQuery"]} ")
+       
+      if(0 == len(bus_places)): return {}
+
+      #elif(1 == len(bus_places) or (not has_irl_city)):
+      else:
+       for bdx,bus_place in enumerate(bus_places):
+        bus_data  = bus_place.get("displayName")
+        bus_name  = bus_data.get("text")
+        bus_addr  = bus_place.get("formattedAddress")
+        print(f"{bdx}\t{bus_addr}")        
+
+       #But just use the first one....
        bus_place = bus_places[0]
        bus_data  = bus_place.get("displayName")
-       bus_name  = bus_data.get("text")
-       bus_addr  = bus_place.get("formattedAddress")
-       print(f"Name : {bus_data}")
+       bus_name  = bus_data.get("text","")
+       bus_addr  = bus_place.get("formattedAddress","")
+       print(f"Name : {bus_name}")
        print(f"Addr : {bus_addr}")
- 
        try:
-        adg_parsed  = adg.parse_string(bus_addr)
+        adg_parsed  = parse_funcs.adg.parse_string(bus_addr)
         #print(adg_parsed.dump())
         return {
           "busname" : bus_name,
@@ -159,10 +238,14 @@ def goog_get_business_address(bus_query : str = "Googleplex Mountain View"):
           print(f"{e}")
           return {} 
 
+      #else(1 < len(bus_places)):
+      """_summary_
       else:
-         return {}
 
+      """
+        #if(1):sys.exit(1)
+  
   else:
       #print(f"NOT something for bus_name {bus_name_res.text}")
-      print(f"Found NO addresses for bus_query {bus_query}")
+      print(f"Found NO addresses for bus_query {bus_desc}")
       return {}

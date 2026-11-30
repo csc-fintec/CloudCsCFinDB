@@ -29,30 +29,12 @@ from sqlalchemy import create_engine, text,inspect
 from sqlalchemy.engine import URL
 import urllib.parse
 
-
-#PostgreSQL database connection constants
-PG_DRIVER = "postgresql+psycopg"
-PG_USER   = "legba"
-PG_PASS   = "Ediki@k0ng"
-PG_HOST   = "localhost"
-PG_PORT   = "5432"
-
-
-SQA_URL = URL.create(
-    drivername=PG_DRIVER,
-    username=PG_USER,
-    password=PG_PASS,
-    host=PG_HOST,
-    port=PG_PORT,
-    database="cscfindbx"
-)
+import sqa_db_funcs as sdf 
 
 #Tiller spreadsheet data reader constants
-#The ID of CSC.Tiller.Citibank spreadsheet.
 TILLER_SPRSH_ID_BANKS    = "1qQKOMJGwyh2Eh9PTCp5UGFWvWpBasuB5xSkndKIKgRU"
 TILLER_SPRSH_ID_CCARDS   = "1GlNEhYv0Mvxd3MaVNn70DbA99pYJTkSWMOPNskZmKFc"
 TILLER_SPRSH_ID_CITIBANK = "1aXzmExH2i6w6aapWDUwyWVk_mlWcY7KOO9HdsEG9lE0"
-
 TILLER_SPRSH_DICT = {
   "CITIBANK": TILLER_SPRSH_ID_CITIBANK,
   "CCARDS":   TILLER_SPRSH_ID_CCARDS,
@@ -134,8 +116,8 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
     return
 
   #Create a database engine using SQLAlchemy
-  print(f"  Creating database engine {SQA_URL}...")
-  sqa_engine = create_engine(SQA_URL)
+  print(f"  Creating database engine {sdf.PG_SQA_URL}...")
+  sqa_engine = create_engine(sdf.PG_SQA_URL)
   print(f"  Created database engine.\n")
 
   vendors_table = SQA.Table("vendors",          SQA.MetaData(),autoload_with=sqa_engine)
@@ -326,8 +308,7 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
 
         goog_businfo = gg.goog_get_business_address(shrt_desc)
         has_businfo  = True if len(goog_businfo) > 0 else False
-        print(f"Got business info of {len(goog_businfo)}")
-
+        #print(f"Got business info of {len(goog_businfo)}")
         if has_businfo:
           taddr_hash = zlib.crc32(
                       (goog_businfo.get("street")  +
@@ -362,6 +343,9 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
             venaddr_addrows_list.append({k: v for k,v in zip(vendaddr_cols,vendaddr_vals)})
           #
           else: vaddr_hash = taddr_hash
+
+        else:
+          print(f"NO ADDRESS FOR {shrt_desc}")
 
         vendor_cols = [
             "id",
@@ -491,290 +475,4 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
   print(f"---finished with existing Finance: {len(existing_fininst)}")
   print(f"-- Done building from the {spreadsheet_ky} spreadsheet.")
   print(f"--")
-#========================================================================
-
-"""
- ------------------------------------------------------------------------
-  Query a table's contents from the database
- ------------------------------------------------------------------------
-"""
-def query_table_contents(table_name = "vendors"):
-  """ Query a table from the database contents
-
-    Args:
-       table_name: The name of the table to query
-
-    Returns:
-        True if success False if failure
-
-    Raises:
-        Nothing
-  """
-  print(f"Begin querying the {table_name} table...")
-
-  print(f"  Creating database engine {SQA_URL}...")
-  sqa_engine = create_engine(SQA_URL)
-  print(f"  Created database engine.\n")
-
-  #Check for existence of the given tablename in database.
-  sqa_inspect = inspect(sqa_engine)
-  db_tables   = sqa_inspect.get_table_names()
-
-  if(table_name not in db_tables):
-    print(f"ERROR: Given table name \"{table_name}\" does not exist in database tables {db_tables}")
-    return False
-  
-  #print(f"table names\n {db_tables}")
-  #if(1):sys.exit(0)
-
-
-  db_table = SQA.Table(table_name, SQA.MetaData(),autoload_with=sqa_engine)
-  db_table_hdrs = db_table.columns.keys()
-
-
-  with sqa_engine.connect() as sqa_conn:
-    #Query the vendors table
-    print(f"Querying the {table_name} table...")
-    sqa_result = sqa_conn.execute(SQA.select(db_table)).fetchall()
-    print(f"Queried {len(sqa_result)} rows from the {table_name} table.")
-    print(f"{table_name} columns:\n{db_table_hdrs}")
-    print(f"------------------------------------------------------------")
-    for sqa_row in sqa_result:
-      print(sqa_row)
-#======================================================================
-
-"""
- ------------------------------------------------------------------------
-  Test a database table's contents.
- ------------------------------------------------------------------------
-"""
-def test_table_contents(table_name = "vendors"):
-  """ Query a table from the database contents
-
-    Args:
-       table_name: The name of the table to query
-
-    Returns:
-        True if success False if failure
-
-    Raises:
-        Nothing
-  """
-  print(f"Begin test {table_name} table...")
-
-  print(f"  Creating database engine {SQA_URL}...")
-  sqa_engine = create_engine(SQA_URL)
-  print(f"  Created database engine.\n")
-
-  #Check for existence of the given tablename in database.
-  sqa_inspect = inspect(sqa_engine)
-  db_tables   = sqa_inspect.get_table_names()
-
-  if(table_name not in db_tables):
-    print(f"ERROR: Given table name \"{table_name}\" does not exist in database tables {db_tables}")
-    return False
-  
-  db_table = SQA.Table(table_name, SQA.MetaData(),autoload_with=sqa_engine)
-
-  #db_table_hdrs = db_table.columns.keys()
-
-  sqa_stmt = SQA.select(db_table.c.id)
-  with sqa_engine.connect() as sqa_conn:
-    print(f"Querying the {table_name} table...")
-    sqa_result = sqa_conn.scalars(sqa_stmt).all()
-    print(f"Queried {len(sqa_result)} rows from the {table_name} table.")
-    print(sqa_result)
-    #print(f"{table_name} columns:\n{db_table_hdrs}")
-
-  return True
-  """_summary_
-  with sqa_engine.connect() as sqa_conn:
-    #Query the vendors table
-    print(f"Querying the {table_name} table...")
-    sqa_result = sqa_conn.execute(SQA.select(db_table)).fetchall()
-    print(f"Queried {len(sqa_result)} rows from the {table_name} table.")
-    print(f"{table_name} columns:\n{db_table_hdrs}")
-    print(f"------------------------------------------------------------")
-    for sqa_row in sqa_result:
-      print(sqa_row)
-  """
-#======================================================================
-
-
-"""
-------------------------------------------------------------------------
-   Read and execute the sql script file on the database.
-------------------------------------------------------------------------
-"""
-def execute_sql_script(sql_fname):
-  """Execute a file sql commands on the database 
-
-    Args:
-       sql_fname: The name of the sql file script to run
-
-    Returns:
-        True if success False if failure
-
-    Raises:
-        Nothing
-  """
-  print(f"Executing sql script {sql_fname} on the database.")
-
-  #open the SQL script file and read its contents  
-  try:
-    with open(sql_fname, "r", encoding="utf-8") as sql_file:
-      sql_script    = sql_file.read()
-      sql_statements = sql_script.split(";")
-      if(0  == len(sql_statements)):
-        print(f"ERROR: file {sql_fname} does not contain any sql statements")
-        return False
-  except FileNotFoundError:
-    print(f"ERROR: file {sql_fname} does not exist")
-    return False
-
-
-  #Create a database engine using SQLAlchemy
-  print(f"Creating database engine {SQA_URL}...")
-  sqa_engine = create_engine(SQA_URL)
-  print(f"Created database engine")
-
-  #Execute the sql statements on the database
-  with sqa_engine.connect() as sqa_conn:
-    print(f"Executing sql statments on engine.\n")
-    for sql_stmt in sql_statements:
-      sql_stmt = sql_stmt.strip()
-      if(len(sql_stmt) > 0): 
-        print(f"Executing sql statement: {sql_stmt}\n")
-        # Execute the SQL statement on the database
-        sqa_conn.execute(text(sql_stmt))
-        sqa_conn.commit()  # Commit the changes if it's a modifying statement
-        print(f"Statement executed successfully.\n")
-
-  print(f"\nExecuted sql script.")
-  return True
-#===========================================================================
-
-"""
-  -------------------------------------------------------------------------
-   Create command line options 
-  -------------------------------------------------------------------------
-"""
-def create_cmdline_parser():
-    """Create command line parser 
-
-    Args:
-        None
-
-    Returns:
-        An instance of optparse OptionParser
-
-    Raises:
-        Nothing
-    """
-    usage = "usage: %prog spreadsheet[BANKS|CCARD|CITIBANK] [options]"
-    p = optparse.OptionParser(usage=usage)
-
-    p.add_option("-r","--run_sql",
-                 dest="sql_fname",
-                 action="store",
-                 help="Execute the sql script file on the database."
-                )
-    p.add_option("-a","--all_spreadsheets",
-                 dest="all_sprshts",
-                 action="store_true",
-                 default=False,
-                 help="Read from all the Tiller spreadsheets"
-                )
-    p.add_option("-q","--query_table",
-                 dest="qry_tname",
-                 action="store",
-                 help="Query a database table contents."
-                )
-    p.add_option("-t","--test_table",
-                 dest="tst_table",
-                 action="store",
-                 help="Test a database table contents."
-                )
-    p.add_option("-b","--build_vendors",
-                 dest="bld_vendors",
-                 action="store_true",
-                 default=False,
-                 help="Build the vendors table from the given spreadsheet."
-                )
-    
-    return p
-#===========================================================================
-
-"""
-  -------------------------------------------------------------------------
-   Main function  
-  -------------------------------------------------------------------------
-"""
-if __name__ == "__main__":
-
-    opts,args = create_cmdline_parser().parse_args()
-
-    if (0     == len(args))        and \
-       (None  == opts.sql_fname)   and \
-       (None  == opts.qry_tname)   and \
-       (None  == opts.tst_table)   and \
-       (False == opts.all_sprshts) and \
-       (False == opts.bld_vendors): 
-       print("Error must specify action. Type -h for usage")
-       sys.exit(1)
-
-    spsht_name = ""
-    
-    r_q_t  = True if ((None  != opts.sql_fname) or
-                      (None  != opts.qry_tname) or
-                      (None  != opts.tst_table)) else False
-    if(not r_q_t):
-      if (len(args) < 1) and not opts.all_sprshts:
-       print("Error: Must specify spreadsheet name or use -all_spreadsheets option. Type -h for usage")
-       sys.exit(1)
-      elif (len(args) > 0) and opts.all_sprshts:
-       print("Error: Either specify spreadsheet name or use -all_spreadsheets option. Type -h for usage")
-       sys.exit(1)
-      elif (len(args) > 0):
-       spsht_name = args[0].upper()
-       if(spsht_name not in TILLER_SPRSH_DICT):
-         print(f"Error invalid spreadsheet name {spsht_name}. Type -h for usage")
-         sys.exit(1)
-       else:
-         print(f"Spreadsheet name : {spsht_name}")
-
-    if((0     != len(args))         or  \
-       (True  == opts.all_sprshts)) and r_q_t:
-        print(f"Error: Do not specify spreadsheet name or -a option with -r or -q or -t option. Type -h for usage")
-        sys.exit(1)
-
-    #Initialize the Google information
-    gg.goog_init()
-
-    #Query Table
-    if(opts.qry_tname):
-      query_table_contents(opts.qry_tname)
-
-    #Test table
-    elif(opts.tst_table):
-      test_table_contents(opts.tst_table)
-
-    #Run a sql file name
-    elif(opts.sql_fname):
-      execute_sql_script(opts.sql_fname)
-
-    #Build vendor tables
-    elif(opts.bld_vendors):
-        if(0 != len(spsht_name)):
-          build_db_from_sprsht(spsht_name,TILLER_SPRSH_DICT[spsht_name])
-        elif (opts.all_sprshts):
-          for spx,(spsht_nm,spsht_id) in enumerate(TILLER_SPRSH_DICT.items()):
-            print(f"!!!")
-            print(f"!!! ======================================================")
-            print(f"!!! Building from spreadsheet name : {spsht_nm}")
-            print(f"!!! ======================================================")
-            print(f"!!!")
-            build_db_from_sprsht(spsht_nm,spsht_id)
-
-    else:
-        print("Unsupported option")
+#=======================================================================

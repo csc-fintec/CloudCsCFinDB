@@ -4,7 +4,6 @@ Project CsCFinDB_schema {
 }
 
 enum TransactTypes { //The type of the transaction that was performed
-  TAXES
   REFUND
   INCOME
   EXPENSE
@@ -32,10 +31,10 @@ enum FinancialTypes { //The type financial instiutions that provided the funds
 // BROKER
 
 enum VendorTypes { //The type of the vendor
+  GENERAL
   MERCHANT
   INSURANCE
   GOVERNMENT
-  GENERAL
 }
 
 TablePartial address_base {
