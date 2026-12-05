@@ -18,7 +18,7 @@ import urllib.parse
 import global_googles as gg
 from googleapiclient.errors import HttpError
 
-import desc_parsing_funcs as desc_parse
+import desc_parsing_funcs as desc_parse      
 
 import sqlalchemy as SQA
 
@@ -222,21 +222,43 @@ def test_table_contents(table_name = "vendors"):
 
 
   print(f"Table Key Indexs\n{db_table_hdr_idxs}")
+  sdesc_idx = db_table_hdr_idxs["shrt_desc"]
  
 
+  #sqa_stmt = SQA.select(db_table).where(
+  #                      db_table.c.business_name == "",
+  #                      db_table.c.full_desc.startswith("CHECKCARD"))
   with sqa_engine.connect() as sqa_conn:
+    sqa_stmt = SQA.select(db_table).where(db_table.c.business_name == "")
     print(f"Querying the {table_name} table...")
-    sqa_stmt = SQA.select(db_table).where(
-                        db_table.c.business_name == "",
-                        db_table.c.full_desc.startswith("CHECKCARD"))
-    sdesc_idx = db_table_hdr_idxs["shrt_desc"]
     sqa_result = sqa_conn.execute(sqa_stmt).fetchall()
+    num_rows = len(sqa_result)
     print(f"Queried {len(sqa_result)} rows from the {table_name} table.")
     #print(sqa_result)
+    #if(1): sys.exit(1)
+    matched_count = 0
     for sqx,sqa_row in enumerate(sqa_result):
       sdesc = sqa_row[sdesc_idx]
+      #print(f"{sqx:03d} \t {sdesc}")
+      print(f"\"{sdesc}\",")
+      if(1):continue
+      try:
+       desc_parsed = desc_parse.swsg.parse_string(sdesc).as_dict()
+       print(f"Matched parse : {sdesc} : {desc_parsed}")
+       matched_count += 1
+
+      except Exception as err:
+        print(f"Failed parse : {sdesc}")
+        pass
+
+    print(f"\nNum rows : {num_rows} - {matched_count} = {num_rows - matched_count}")
       #print(f"\nGetting business address of : {sdesc}\n")
-      print(f"-----------------------------------------")
+      #if("Southwes," in sdesc):
+      #  print(f"Bef {sdesc} !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+      #  sdesc = sdesc.replace("Southwes,","Southwest,")
+      #  print(f"Aft {sdesc} !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+      #print(f"-----------------------------------------")
+  """_summary_
       try:
         #sdesc_parsed = desc_parse.ckg.parse_string(sdesc)
         #print(sdesc_parsed.dump())
@@ -249,6 +271,7 @@ def test_table_contents(table_name = "vendors"):
 
       except Exception as err:
          print(err)
+  """
 
 
 

@@ -7,6 +7,7 @@ src/py/token.json
 src/py/json.token
 src/py/credentials.json
 src/py/.env
+src/py/__pycache__
 database/dbml-error.log
 googlemaps_api_key.txt
 CsCFinDB_PrivacyPolicy.pdf

@@ -1,13 +1,14 @@
 -- SQL dump generated using DBML (dbml.dbdiagram.io)
 -- Database: PostgreSQL
--- Generated at: 2026-11-18T10:08:00.361Z
+-- Generated at: 2026-11-30T21:47:19.575Z
 
 CREATE TYPE "TransactTypes" AS ENUM (
-  'TAXES',
   'REFUND',
   'INCOME',
   'EXPENSE',
   'PENALTY',
+  'PAYMENT',
+  'INTEREST',
   'TRANSFER',
   'UNKNOWN'
 );
@@ -22,14 +23,15 @@ CREATE TYPE "FinancialTypes" AS ENUM (
   'BANK',
   'CCARD',
   'BROKER',
+  'DIGITAL',
   'UNKNOWN'
 );
 
 CREATE TYPE "VendorTypes" AS ENUM (
+  'GENERAL',
   'MERCHANT',
   'INSURANCE',
-  'GOVERNMENT',
-  'GENERAL'
+  'GOVERNMENT'
 );
 
 CREATE TABLE "categories" (
@@ -60,7 +62,7 @@ CREATE TABLE "financial_instruments" (
   "balance" numeric(5,4),
   "interest_rate" numeric(5,4),
   "expiration_date" date,
-  "addr_id" bigint
+  "addr_id" bigint NOT NULL
 );
 
 CREATE TABLE "vendor_addresses" (
@@ -81,21 +83,20 @@ CREATE TABLE "vendors" (
   "shrt_desc" varchar(255),
   "full_desc" varchar(512),
   "website" varchar(255),
-  "addr_id" bigint
+  "addr_id" bigint NOT NULL
 );
 
 CREATE TABLE "transactions" (
   "id" bigint UNIQUE PRIMARY KEY NOT NULL,
   "date" date,
   "amount" numeric(5,4),
-  "product" varchar(255),
   "ptype" "PaymentTypes",
   "ttype" "TransactTypes",
-  "shrt_desc" varchar(255),
+  "shrt_desc" varchar(512),
   "full_desc" varchar(512),
-  "categ_id" bigint,
-  "vendr_id" bigint,
-  "money_id" bigint
+  "categ_id" bigint NOT NULL,
+  "vendr_id" bigint NOT NULL,
+  "money_id" bigint NOT NULL
 );
 
 ALTER TABLE "financial_instruments" ADD FOREIGN KEY ("addr_id") REFERENCES "financial_addresses" ("id") DEFERRABLE INITIALLY IMMEDIATE;

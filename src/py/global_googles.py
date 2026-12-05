@@ -21,30 +21,7 @@ from googlemaps import places
 
 import desc_parsing_funcs as parse_funcs
 #
-#define a quick grammer for parsing addresses...
-"""
-import pyparsing as pp
-adg_st_wd  = pp.Word(pp.alphanums + "-'#")
-adg_st_nm  = pp.Combine(pp.OneOrMore(adg_st_wd),join_string=" ",adjacent=False)
-adg_st_no  = pp.Word(pp.nums + pp.alphas,min=1)
-adg_street = pp.Combine(adg_st_no + pp.OneOrMore(pp.White(" ") + adg_st_nm))("street")
-
-adg_us_state = pp.oneOf(\
-  "AL AK AZ AR CA CO CT DE FL GA \
-   HI ID IL IN IA KS KY LA ME MD \
-   MA MI MN MS MO MT NE NV NH NJ \
-   NM NY NC ND OH OK OR PA RI SC \
-   SD TN TX UT VT VA WA WV WI WY"
-)("state")
-
-adg_city = pp.Word(pp.alphas + " ")("city")
-adg_zip  = pp.Word(pp.nums,exact=5).addParseAction(lambda t: int(t[0]))("zipcode")
-adg_ctry = pp.Word(pp.alphas)("country")
-adg      = adg_street   + pp.Literal(",").suppress() + \
-           adg_city     + pp.Literal(",").suppress() + \
-           adg_us_state + adg_zip       + \
-           pp.Optional(pp.Literal(",").suppress() + adg_ctry)
-"""
+#define a quick grammer for parsing addresses..
 
 # If modifying these scopes, delete the file token.json.
 GOOG_SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
@@ -120,8 +97,11 @@ def goog_init():
   print("Initialized google credentials for tiller data reader.")
 
 
-""" Get the address of a business from a short description
-    that starts with "Checkcard,....
+""" 
+ --------------------------------------------------------------------------------
+    Get the address of a business from a short description
+    that starts with "Checkcard,"
+ --------------------------------------------------------------------------------
 """
 def parse_checkcard(sdesc_chkcard : str = "Googleplex Mountain View"):
 
@@ -187,15 +167,23 @@ def goog_get_business_address(bus_desc : str = "Googleplex Mountain View"):
   parsed_busnm,parsed_dict = parse_checkcard(bus_desc) \
                              if bus_desc.startswith("Checkcard,") \
                              else (bus_desc,{})
+  
+  if("Southwes," in parsed_busnm):
+    parsed_busnm = parsed_busnm.replace("Southwes,","Southwest Airlines,")
+
+  if(".com" in parsed_busnm):
+    parsed_busnm = parsed_busnm.replace(".com","")
+
 
   print(f"parsed_busnm\t{parsed_busnm}")
   print(f"parsed_dict\t{parsed_dict}")
     
   has_irl_city = True if "city_irl" in parsed_dict  else False
-  bus_name_req = {"textQuery": parsed_busnm}
   
+
    #Make the query from Google Maps here.
   #bus_name_req["textQuery"] = bquery_txt
+  bus_name_req  = {"textQuery": parsed_busnm}
   bus_query_res = requests.post(GOOG_MAPS_URL, json=bus_name_req, headers=GOOG_MAPS_HDR)
   print(f"Got response code {bus_query_res.status_code}")
   
@@ -238,12 +226,6 @@ def goog_get_business_address(bus_desc : str = "Googleplex Mountain View"):
           print(f"{e}")
           return {} 
 
-      #else(1 < len(bus_places)):
-      """_summary_
-      else:
-
-      """
-        #if(1):sys.exit(1)
   
   else:
       #print(f"NOT something for bus_name {bus_name_res.text}")

@@ -3,6 +3,21 @@ Project CsCFinDB_schema {
     Note: 'This is my database schema for modeling my personal finance data'
 }
 
+Table categories {
+    id integer [pk,unique,not null,increment]
+    name varchar(100) [not null, unique]
+    description varchar(255)
+}
+
+TablePartial address_base {
+    address  varchar(255)
+    city     varchar(255)
+    state    varchar(2) 
+    zipcode  varchar(5)
+    country  varchar(20)
+    phoneno  varchar(20)
+}
+
 enum TransactTypes { //The type of the transaction that was performed
   REFUND
   INCOME
@@ -24,32 +39,15 @@ enum FinancialTypes { //The type financial instiutions that provided the funds
   BANK
   CCARD
   BROKER
+  DIGITAL //e.g. Paypal,Zelle or Venmo
   UNKNOWN
 }
-
-// BANK
-// BROKER
 
 enum VendorTypes { //The type of the vendor
   GENERAL
   MERCHANT
   INSURANCE
   GOVERNMENT
-}
-
-TablePartial address_base {
-    address  varchar(255)
-    city     varchar(255)
-    state    varchar(2) 
-    zipcode  varchar(5)
-    country  varchar(20)
-    phoneno  varchar(20)
-}
-
-Table categories {
-    id integer [pk,unique,not null,increment]
-    name varchar(100) [not null, unique]
-    description varchar(255)
 }
 
 Table financial_addresses {
@@ -70,13 +68,12 @@ Table financial_instruments {
     accnumb_abrv varchar(20)  [null]
     account_desc varchar(100) [null]
 
-
     routing_numb varchar(20) [null]  //If this is a bank account
     account_numb varchar(20) [null]
 
     balance         numeric(5,4) [null]
     interest_rate   numeric(5,4) [null] //Only if this is a credit card
-    expiration_date date         [null]  ///Only if this is a credit card 
+    expiration_date date         [null] ///Only if this is a credit card 
 
     addr_id bigint [not null,ref: > financial_addresses.id] 
 }
@@ -115,14 +112,14 @@ Table transactions {
 
     date date
 
-    amount  numeric(5,4) [null]
+    amount numeric(5,4) [null]
 
-    product varchar(255) [null]
+    //product varchar(255) [null]
 
     ptype PaymentTypes
     ttype TransactTypes
 
-    shrt_desc varchar(255)
+    shrt_desc varchar(512)
     full_desc varchar(512)
     
     categ_id bigint [not null,ref: > categories.id]  //The category of the transaction
