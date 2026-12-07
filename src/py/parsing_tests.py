@@ -192,6 +192,15 @@ swsg_tests_fail = [
 "Kindle Unltd*my8vc9at3 x-x-3080 WA"
 ]
 
+swsg_tests_cmplx_city = [
+  "Starbucks Store X3597 San Jose CA",
+  "Kindle Unltd*p52o33l23 San Carlos CA",
+  "Google *smartyme Micro Los Angeles CA",
+  "Kindle Unltd*my8vc9at3 Los Gatos CA",
+  "Google *smartyme Micro Sioux City CA",
+  "Kindle Unltd*my8vc9at3  Oklahoma City CA"
+]
+
 swsg_tests_mini = [
 "Kindle Unltd*p52o33l23 x-x-3080 WA",
 "Google *smartyme Micro x-x-3987 CA",

@@ -127,16 +127,9 @@ def parse_desc_w_checkcard(sdesc_chkcard : str = "Googleplex Mountain View"):
 # ---------------------------------------------------------------------------
 # A small grammer for parsing a short description that has a state at the end 
 # ----------------------------------------------------------------------------
-sws_wd       = pp.Word(pp.alphanums + "-'#*.@&|*+")
-sws_id       = pp.Combine(pp.OneOrMore(sws_wd),join_string=" ",adjacent=False)
-
-#A spanish city name of the form San Jose or San Carlos or Los Gatos etc
-sws_tk_spn_los = pp.Literal("Los")
-sws_tk_spn_san = pp.Literal("San")
-sws_tk_spn_idf = pp.Word(pp.alphas)
-#sws_tk_spn_rst = pp.Combine(pp.White(" ") + sws_tk_spn_idf)
-
-sws_spn_city = pp.Combine((sws_tk_spn_los | sws_tk_spn_san) + pp.White(" ") + sws_tk_spn_idf)
+sws_wd  = pp.Word(pp.alphanums + "-'#*.@&|*+")
+sws_id  = pp.Combine(pp.OneOrMore(sws_wd),join_string=" ",adjacent=False)
+adg_zip = pp.Word(pp.nums,exact=5).add_parse_action(lambda t: int(t[0]))("zipcode")
 
 #sws_city_land = pp.Combine(pp.Word(pp.alphas + ".") + pp.Literal(",").suppress())("city_irl")
 #sws_city_bth = pp.Combine(pp.OneOrMore(sws_city_obs | sws_city_irl),join_string=" ",adjacent=False)
@@ -155,7 +148,7 @@ swsg_type_2  = sws_id("tk_busnm")          + pp.Optional(pp.Literal(",").suppres
                sws_city_irl("tk_city")  + pp.Optional(pp.Literal(",").suppress()) + \
                adg_us_state 
 
-swsg_type_3  = sws_wd("tk_busnm")      + pp.Optional(pp.Literal(",").suppress()) + \
+swsg_type_3  = sws_wd("tk_busnm")     + pp.Optional(pp.Literal(",").suppress()) + \
                sws_city_obs("tk_city")  + pp.Optional(pp.Literal(",").suppress()) + \
                adg_us_state 
 
@@ -186,52 +179,128 @@ swsg_rvsd   = adg_us_state            + \
 
 def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"):
   """ 
-      Parse a short description in the form <business_name>, <city>, <state> 
+   Parse a short description in the form <business_name>, <city>, <state> 
+      
+    Args:
+       sdesc_w_state : A short description of the business, usually 
+                       obtained from the short_description
+
+    Returns:
+        If Failure  : tuple (sdesc_w_desc,An empty dictionary}
+        If Success  : tuple (parsed_business_name, A dictionary containing the following keys
+                      {
+                        "state"  : ...
+                        "bustxt" : ...
+            city_irl or city_vrt : ...
+                      }
+            city_irl is used if city is real city name like "San Jose" or "Oakland"
+            city_vrt is used if city name is form x123x456
+    Raises:
+        Nothing
   """
+  #A spanish city name of the form San Jose or San Carlos or Los Gatos etc
+  tk_spn_los   = pp.Keyword("Los")
+  tk_spn_san   = pp.Keyword("San")
+  tk_spn_santa = pp.Keyword("Santa")
+  tk_spn_idf   = pp.Word(pp.alphas)
+
+  #A city with two names e.g. Sioux City
+  tk_dbl_cty = pp.Keyword("City")
+
+  spn_city  = pp.Combine((tk_spn_los | tk_spn_san | tk_spn_santa)("tk_bef") + \
+                              pp.White(" ")("tk_btw") + \
+                              tk_spn_idf("tk_aft"))
+
+  dbl_city  = pp.Combine(tk_spn_idf("tk_bef")    + \
+                         pp.White(" ")("tk_btw") + \
+                         (tk_dbl_cty)("tk_aft"))
+
+  cmplx_city    = spn_city | dbl_city
+
+  #print(f"Found : {spn_city.search_string(sdesc_w_state)}")
+  #result = "PASS" if (spn_city.matches(sdesc_w_state)) else "FAIL"
+  #print(f"{matches} matches : {sdesc_w_state}")
+
+  is_reversed = False
+  has_transforms = True if 0 < len(cmplx_city.search_string(sdesc_w_state,1).as_list()) else False
+
+  transformed = {}
+  def gather_transformed(tks):
+    transformed[f"{tks.tk_bef}{tks.tk_aft}"] = f"{tks.tk_bef}{tks.tk_btw}{tks.tk_aft}"
+    return f"{tks.tk_bef}{tks.tk_aft}"
+  cmplx_city.set_parse_action(gather_transformed)
+
+  #for tdx,stest in enumerate(ptests.swsg_tests_spanish):
+  #  #result = "PASS" if (spn_city.matches(stest)) else "FAIL"
+  #  result = "PASS" if 0 < len(cmplx_city.search_string(stest,1).as_list()) else "FAIL"
+  #  print(f"{result} : {stest}")
+  #if(1):sys.exit(1)
+
+  sdesc_to_parse = sdesc_w_state if not has_transforms else cmplx_city.transform_string(sdesc_w_state)
+
+  #print(f"transformed    : {transformed}")
+  #print(f"sdesc_to_parse : {sdesc_to_parse}")
 
   #Try parsing left to right
   try:
-    sdesc_parsed = swsg.parse_string(sdesc_w_state).as_dict()
-    print(f"Parsed\t{sdesc_w_state}\t{sdesc_parsed}")
-    bustxt_val = sdesc_parsed.get("tk_busnm","") 
-    city_key   = "city_vrt" if "city_vrt" in sdesc_parsed else "city_irl"
-    #                    city_key  : sdesc_parsed.get(city_key,"")
+
+    sdesc_parsed = swsg.parse_string(sdesc_to_parse).as_dict()
+    if (0 < len(transformed)) and \
+       ("tk_city" in sdesc_parsed) and \
+       (sdesc_parsed["tk_city"] in transformed): 
+       sdesc_parsed["tk_city"] = transformed[sdesc_parsed["tk_city"]]  
+    #print(f"sdesc_parsed : {sdesc_parsed}")
+    bustxt_val   = sdesc_parsed.get("tk_busnm","") 
+    parsed_city  = sdesc_parsed.get("tk_city","")
+    #parsed_city  = sdesc_parsed("tk_city","")
+
+    is_vrt_city = sws_city_obs.matches(parsed_city)
+    city_key   = "city_vrt" if is_vrt_city else "city_irl"
+    #print(f"parsed_city  : {parsed_city} - is_vrt_city : {is_vrt_city}")
     return bustxt_val,{
                        "state"   : sdesc_parsed.get("state",""),
                        "bustxt"  : bustxt_val,
-                        "city"   : sdesc_parsed.get("tk_city","")
+                        city_key : sdesc_parsed.get("tk_city","")
                        }
   except Exception as err:
     pass
 
   #Flip the order of the tokens to try reading right to left...
   try:
-    sdesc_fwd = sdesc_w_state
-    if("San Jose" in sdesc_fwd):
-      sdesc_fwd = sdesc_fwd.replace("San Jose","SanJose")
-
+    sdesc_fwd = sdesc_to_parse
     sdesc_rvs = " ".join(sdesc_fwd.split()[::-1])
     sdesc_parsed = swsg_rvsd.parse_string(sdesc_rvs).as_dict()
+    is_reversed = True
+     
+    #print(f"Parsed\t{sdesc_to_parse}\t{sdesc_parsed}")
 
-    print(f"Parsed\t{sdesc_w_state}\t{sdesc_parsed}")
-    if("city_irl" in sdesc_parsed) and ("SanJose" == sdesc_parsed["city_irl"]):
-      sdesc_parsed["city_irl"] = "San Jose"
 
-    #if "city_irl" in bquery_dict:
-    #  bquery_txt+=f", {bquery_dict.get(city_key,"")}"
-    #  bquery_txt+=f", {bquery_dict.get("state","")}"
+    if (0 < len(transformed)) and \
+       ("tk_city" in sdesc_parsed) and \
+       (sdesc_parsed["tk_city"] in transformed): 
+        sdesc_parsed["tk_city"] = transformed[sdesc_parsed["tk_city"]] 
 
-    city_key   = "city_vrt" if "city_vrt" in sdesc_parsed else "city_irl"
-    #                    city_key : sdesc_parsed.get(city_key,"")
     bustxt_val = sdesc_parsed.get("tk_busnm","") 
+    if(is_reversed):
+       bustxt_val = " ".join(bustxt_val.split()[::-1])
+
+    parsed_city = sdesc_parsed.get("tk_city","")
+    is_vrt_city = sws_city_obs.matches(parsed_city)
+    city_key    = "city_vrt" if is_vrt_city else "city_irl"
+
     return bustxt_val,{
                        "state"   : sdesc_parsed.get("state",""),
                        "bustxt"  : bustxt_val,
-                       "city"    : sdesc_parsed.get("tk_city",""),
-                       }
+                       city_key  : parsed_city
+                      }
   except Exception as err:
      return sdesc_w_state,{}
 
+"""
+ --------------------------------------------------------------------------------
+    A function to determine to use the parse_desc_w_state function based on the short description
+ --------------------------------------------------------------------------------
+"""
 def is_desc_w_state(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
   sdesc_raw_rvsd = " ".join(sdesc_raw.split()[::-1])
   sdesc_toks = sdesc_raw_rvsd.split()
@@ -248,11 +317,6 @@ def is_desc_w_state(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
 def parse_default(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
   return sdesc_raw,{} 
 
-#use_parse_func_tests = [
-#  "Checkcard, 1011 Fsp*hiller Aviation Mus, San Carlos, CA x0062x6778",
-#  "Kindle Unltd*my8vc9at3 x-x-3080 WA"
-#]
-
 
 """ 
  --------------------------------------------------------------------------------
@@ -260,7 +324,6 @@ def parse_default(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
  --------------------------------------------------------------------------------
 """
 def use_parse_func(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
-
   if sdesc_raw.startswith("Checkcard,"): return parse_desc_w_checkcard 
   elif is_desc_w_state(sdesc_raw): return parse_desc_w_state
   else: return parse_default
@@ -273,22 +336,25 @@ def use_parse_func(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
 
 if __name__ == "__main__":
 
-  tests_to_run = ptests.spanish_name_tests
+  tests_to_run = ptests.swsg_tests_cmplx_city
 
   num_tests = len(tests_to_run)
 
   print(f"\n-----------------------------------------------------------------")
   print(f"Number of tests {num_tests}\n")
   matched_count = 0
+
   for tdx,stest in enumerate(tests_to_run):
-    parsed = "PASS" if (sws_spn_city.matches(stest)) else "FAIL"
-    print(f"{parsed} : {stest}")
-"""
      parse_func = use_parse_func(stest)
      print(f"\nUsing parse function {parse_func.__name__}")
      print(f"bef parsing : {stest}")
      parsed_desc,parsed_dict = use_parse_func(stest)(stest)
      print(f"parsed_desc : {parsed_desc}")
      print(f"parsed_dict : {parsed_dict}\n")
-"""
+
+  #print("-----------------------------------------------------------------")
+  #print(f"transformed : {transformed}")
+  #print("-----------------------------------------------------------------")
+
+    
      

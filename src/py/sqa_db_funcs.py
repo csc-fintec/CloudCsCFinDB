@@ -240,13 +240,15 @@ def test_table_contents(table_name = "vendors"):
     for sqx,sqa_row in enumerate(sqa_result):
       sdesc = sqa_row[sdesc_idx]
       #print(f"{sqx:03d} \t {sdesc}")
-      print(f"\"{sdesc}\",")
-      if(1):continue
+      #print(f"\"{sdesc}\",")
+      #if(1):continue
       try:
-       desc_parsed = desc_parse.swsg.parse_string(sdesc).as_dict()
-       print(f"Matched parse : {sdesc} : {desc_parsed}")
-       matched_count += 1
-
+       print(f"bef parsing : {sdesc}")
+       parse_func = desc_parse.use_parse_func(sdesc)
+       print(f"Using parse function {parse_func.__name__}")
+       parsed_desc,parsed_dict = parse_func(sdesc)
+       print(f"parsed_desc : {parsed_desc}")
+       print(f"parsed_dict : {parsed_dict}\n")
       except Exception as err:
         print(f"Failed parse : {sdesc}")
         pass
