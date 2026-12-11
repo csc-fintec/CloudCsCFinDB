@@ -97,40 +97,6 @@ def goog_init():
   print("Initialized google credentials for tiller data reader.")
 
 
-""" 
- --------------------------------------------------------------------------------
-    Get the address of a business from a short description
-    that starts with "Checkcard,"
- --------------------------------------------------------------------------------
-"""
-def parse_checkcard(sdesc_chkcard : str = "Googleplex Mountain View"):
-
-  if not sdesc_chkcard.startswith("Checkcard,"):
-    return sdesc_chkcard,{} 
-
-  try:
-    bquery_parsed = parse_funcs.ckg.parse_string(sdesc_chkcard)
-    bquery_dict   = bquery_parsed.as_dict()
-    city_key      = "city_vrt" if "city_irl" not in bquery_dict else "city_irl"
-
-    bquery_txt = bquery_dict.get("bus_textnm","")
-    #print(f"!!! bquery_txt {bquery_txt} !!!")
-    if "city_irl" in bquery_dict:
-      bquery_txt+=f", {bquery_dict.get(city_key,"")}"
-      bquery_txt+=f", {bquery_dict.get("state","")}"
-
-    return bquery_txt,{
-                       "state"   : bquery_dict.get("state",""),
-                       "busnum"  : bquery_dict.get("bus_id_no",""),
-                       "bustxt"  : bquery_dict.get("bus_textnm",""),
-                       "buszip"  : bquery_dict.get("bus_zipcode",""),
-                        city_key : bquery_dict.get(city_key,"")
-                       }
-  except Exception as e:
-    print(f"Could not parse checkcard shrt_desc. Use as is.")
-
-  #Use the original 
-  return sdesc_chkcard,{} 
 
 """
  --------------------------------------------------------------------------------
@@ -164,23 +130,29 @@ def goog_get_business_address(bus_desc : str = "Googleplex Mountain View"):
    
   #If its the check card description use the parsed busname, 
   # else use the given description
-  parsed_busnm,parsed_dict = parse_checkcard(bus_desc) \
-                             if bus_desc.startswith("Checkcard,") \
-                             else (bus_desc,{})
-  
+  #parsed_busnm,parsed_dict = parse_checkcard(bus_desc) \
+  #                           if bus_desc.startswith("Checkcard,") \
+                             #else (bus_desc,{})
+
+  print(f"bef parsing : {bus_desc}")
+  parse_func = parse_funcs.use_parse_func(bus_desc)
+  print(f"Using parse function {parse_func.__name__}")
+  parsed_busnm,parsed_dict = parse_func(bus_desc)
+  print(f"parsed_desc : {parsed_busnm}")
+  print(f"parsed_dict : {parsed_dict}\n")
+
   if("Southwes," in parsed_busnm):
     parsed_busnm = parsed_busnm.replace("Southwes,","Southwest Airlines,")
 
-  if(".com" in parsed_busnm):
-    parsed_busnm = parsed_busnm.replace(".com","")
+  #if(".com" in parsed_busnm):
+  #  parsed_busnm = parsed_busnm.replace(".com","")
 
 
-  print(f"parsed_busnm\t{parsed_busnm}")
-  print(f"parsed_dict\t{parsed_dict}")
+  #print(f"parsed_busnm\t{parsed_busnm}")
+  #print(f"parsed_dict\t{parsed_dict}")
     
   has_irl_city = True if "city_irl" in parsed_dict  else False
   
-
    #Make the query from Google Maps here.
   #bus_name_req["textQuery"] = bquery_txt
   bus_name_req  = {"textQuery": parsed_busnm}

@@ -21,7 +21,7 @@ from   googleapiclient.errors import HttpError
 #SqlAlchemy imports
 import sqlalchemy as SQA
 from sqlalchemy import create_engine,text,inspect,String,ForeignKey
-from sqlalchemy import update as sqa_update
+from sqlalchemy import update
 
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.orm import Mapped
@@ -30,6 +30,7 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.orm import Session
 
 from sqlalchemy.engine import URL
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 #PostgreSQL database connection constants
 PG_DRIVER = "postgresql+psycopg"
@@ -242,32 +243,32 @@ def fix_vendor_addresses(table_name = "vendors"):
         if(vaddr_hash not in existing_venaddr):
           existing_venaddr.add(vaddr_hash)
           added_venaddr.append({k: v for k,v in zip(
-                  ["id",\
-                   "business_name",\
-                   "address",\
-                   "city",\
-                   "state",\
-                   "zipcode",\
-                   "country",\
-                   "phoneno"\
-                  ],\
-                  [vaddr_hash,\
-                   goog_businfo.get("busname"),\
-                   goog_businfo.get("street"),\
-                   goog_businfo.get("city"),\
-                   goog_businfo.get("state"),\
-                   goog_businfo.get("zipcode"),\
-                   goog_businfo.get("country"),\
-                   ""\
+                  ["id",
+                   "business_name",
+                   "address",
+                   "city",
+                   "state",
+                   "zipcode",
+                   "country",
+                   "phoneno"
+                  ],
+                  [vaddr_hash,
+                   goog_businfo.get("busname"),
+                   goog_businfo.get("street"),
+                   goog_businfo.get("city"),
+                   goog_businfo.get("state"),
+                   goog_businfo.get("zipcode"),
+                   goog_businfo.get("country"),
+                   ""
                   ])})
 
         fixed_vendors.append({k: v for k,v in zip(
-                  ["id",\
-                   "business_name",\
+                  ["id",
+                   "business_name",
                     "addr_id"
                   ], 
                   [empty_row[vndor_idx],
-                   goog_businfo.get("busname"),\
+                   goog_businfo.get("busname"),
                    vaddr_hash
                   ])})
 
@@ -279,22 +280,39 @@ def fix_vendor_addresses(table_name = "vendors"):
   #print(f"{fixed_vendors}")
   #print(f"{added_venaddr}")
 
-  print(f"Adding {len(added_venaddr)} to vendor_addresses table.")
+  print(f"Adding {len(added_venaddr)} to vendor_addresses table...")
   if(0 < len(added_venaddr)):
     insert_venaddr = SQA.insert(venaddr_table)
     with sqa_engine.connect() as sqa_conn:
         sqa_conn.execute(insert_venaddr,added_venaddr) 
         sqa_conn.commit()
+        print(f"Added {len(added_venaddr)} to vendor_addresses table.")
 
-  print(f"Fixing {len(fixed_vendors)} in vendors table.")
-  print(fixed_vendors)
-  if(1):sys.exit(0)
+  #for fvendor in fixed_vendors: print(fvendor)
+  sorted_fxd = sorted(fixed_vendors,key=lambda d: d["id"])
+  #print("------------------------------------------------") 
+  #for fvendor in sorted_fxd: print(fvendor)
+  #print(fixed_vendors)
+  #if(1):sys.exit(0)
 
+  print(f"Fixing {len(sorted_fxd)} in vendors table.")
   if(0 < len(fixed_vendors)):
-    update_vendors = SQA.update(vendors_table)
+    #update_vendors = SQA.update(vendors_table)
     with Session(sqa_engine) as sqa_session:
-        sqa_session.execute(update_vendors,fixed_vendors) 
-        sqa_session.commit()
+       insert_stmt = pg_insert(vendors_table).values(sorted_fxd)
+       upsert_stmt = insert_stmt.on_conflict_do_update(
+          index_elements=["id"],
+          set_={"business_name":insert_stmt.excluded.business_name,"addr_id":insert_stmt.excluded.addr_id},
+       )
+       sqa_session.execute(upsert_stmt)
+       sqa_session.commit()
+       print(f"Fixed {len(fixed_vendors)} in vendors table.")
+
+       """
+        sqa_session.execute(update_vendors,sorted_fxd) 
+        #sqa_session.commit()
+        print(f"Fixed {len(fixed_vendors)} in vendors table.")
+       """
 
 
   return True
