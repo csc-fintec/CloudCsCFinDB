@@ -150,7 +150,7 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
   fininst_id_stmt = SQA.select(fininst_table.c.id)
   finaddr_id_stmt = SQA.select(finaddr_table.c.id)
 
-  #Get all the rows from the database...
+  #Get all the ids from the database...
   with sqa_engine.connect() as sqa_conn:
     sqa_vendors_result = sqa_conn.scalars(vendors_id_stmt).all()
     sqa_venaddr_result = sqa_conn.scalars(venaddr_id_stmt).all()

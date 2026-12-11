@@ -75,13 +75,18 @@ def create_cmdline_parser():
                  action="store",
                  help="Test a database table contents."
                 )
+    p.add_option("-x","--fix_table",
+                 dest="fix_table",
+                 action="store",
+                 help="Fix a database table. E.g. the addresses in the vendor table in the database."
+                )
+    
     p.add_option("-b","--build_vendors",
                  dest="bld_vendors",
                  action="store_true",
                  default=False,
                  help="Build the vendors table from the given spreadsheet."
                 )
-    
     return p
 #===========================================================================
 
@@ -98,17 +103,19 @@ if __name__ == "__main__":
        (None  == opts.sql_fname)   and \
        (None  == opts.qry_tname)   and \
        (None  == opts.tst_table)   and \
+       (None  == opts.fix_table)   and \
        (False == opts.all_sprshts) and \
-       (False == opts.bld_vendors): 
+       (False == opts.bld_vendors):
        print("Error must specify action. Type -h for usage")
        sys.exit(1)
 
     spsht_name = ""
     
-    r_q_t  = True if ((None  != opts.sql_fname) or
-                      (None  != opts.qry_tname) or
-                      (None  != opts.tst_table)) else False
-    if(not r_q_t):
+    r_q_t_x  = True if ((None  != opts.sql_fname) or
+                        (None  != opts.qry_tname) or
+                        (None  != opts.tst_table) or 
+                        (None  != opts.fix_table)) else False
+    if(not r_q_t_x):
       if (len(args) < 1) and not opts.all_sprshts:
        print("Error: Must specify spreadsheet name or use -all_spreadsheets option. Type -h for usage")
        sys.exit(1)
@@ -124,7 +131,7 @@ if __name__ == "__main__":
          print(f"Spreadsheet name : {spsht_name}")
 
     if((0     != len(args))         or  \
-       (True  == opts.all_sprshts)) and r_q_t:
+       (True  == opts.all_sprshts)) and r_q_t_x:
         print(f"Error: Do not specify spreadsheet name or -a option with -r or -q or -t option. Type -h for usage")
         sys.exit(1)
 
@@ -141,6 +148,10 @@ if __name__ == "__main__":
     #Test table
     elif(opts.tst_table):
       sdf.test_table_contents(opts.tst_table)
+
+    #Fix table
+    elif(opts.fix_table):
+      sdf.fix_vendor_addresses(opts.fix_table)
 
     #Run a sql file name
     elif(opts.sql_fname):

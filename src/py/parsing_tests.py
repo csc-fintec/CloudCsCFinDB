@@ -224,3 +224,11 @@ spanish_name_tests = [
 "Los Gatos",
 "Los Angeles"
 ]
+
+webname_tests = [
+  "Ting.com",
+  "olo.com",
+  "boyscout.org",
+  "whitehouse.gov"
+] 
+

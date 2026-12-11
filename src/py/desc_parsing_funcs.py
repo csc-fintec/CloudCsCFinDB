@@ -138,6 +138,9 @@ sws_city_lnd  = pp.Combine(pp.Word(pp.alphas + " 07") + pp.Literal(",").suppress
 sws_city_vrt  = pp.Combine(pp.Word(pp.nums + "-x") + pp.Optional(pp.Literal(",").suppress()))("tk_city")
 sws_city_obs  = pp.Word(pp.nums + "-x")
 
+sws_dot_com   = pp.Keyword(".com") | pp.Keyword(".gov") | pp.Keyword(".org")
+sws_city_web  = pp.Word(pp.alphas) + pp.Keyword(".com")
+
 sws_city_irl = pp.Word(pp.alphas + ".")
 
 swsg_type_1  = sws_id("tk_busnm")   + pp.Literal(",").suppress() + \
@@ -215,7 +218,9 @@ def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"
                          pp.White(" ")("tk_btw") + \
                          (tk_dbl_cty)("tk_aft"))
 
-  cmplx_city    = spn_city | dbl_city
+  cmplx_city = spn_city | dbl_city
+
+  web_city   = pp.Combine(pp.Word(pp.alphanums + "-") + "." + pp.one_of("com gov org"))
 
   #print(f"Found : {spn_city.search_string(sdesc_w_state)}")
   #result = "PASS" if (spn_city.matches(sdesc_w_state)) else "FAIL"
@@ -254,8 +259,11 @@ def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"
     parsed_city  = sdesc_parsed.get("tk_city","")
     #parsed_city  = sdesc_parsed("tk_city","")
 
+
+    is_web_city = web_city.matches(parsed_city)
     is_vrt_city = sws_city_obs.matches(parsed_city)
-    city_key   = "city_vrt" if is_vrt_city else "city_irl"
+    city_key    = "city_vrt" if is_vrt_city else \
+                  "city_web" if is_web_city else "city_irl"
     #print(f"parsed_city  : {parsed_city} - is_vrt_city : {is_vrt_city}")
     return bustxt_val,{
                        "state"   : sdesc_parsed.get("state",""),
@@ -286,7 +294,10 @@ def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"
 
     parsed_city = sdesc_parsed.get("tk_city","")
     is_vrt_city = sws_city_obs.matches(parsed_city)
-    city_key    = "city_vrt" if is_vrt_city else "city_irl"
+    is_web_city = web_city.matches(parsed_city)
+    is_vrt_city = sws_city_obs.matches(parsed_city)
+    city_key    = "city_vrt" if is_vrt_city else \
+                  "city_web" if is_web_city else "city_irl"
 
     return bustxt_val,{
                        "state"   : sdesc_parsed.get("state",""),
@@ -336,25 +347,28 @@ def use_parse_func(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
 
 if __name__ == "__main__":
 
-  tests_to_run = ptests.swsg_tests_cmplx_city
+  tests_to_run = ptests.webname_tests
 
   num_tests = len(tests_to_run)
+
+  website  = pp.Combine(pp.Word(pp.alphanums + "-") + "." + pp.one_of("com gov org"))
 
   print(f"\n-----------------------------------------------------------------")
   print(f"Number of tests {num_tests}\n")
   matched_count = 0
 
   for tdx,stest in enumerate(tests_to_run):
-     parse_func = use_parse_func(stest)
-     print(f"\nUsing parse function {parse_func.__name__}")
-     print(f"bef parsing : {stest}")
-     parsed_desc,parsed_dict = use_parse_func(stest)(stest)
-     print(f"parsed_desc : {parsed_desc}")
-     print(f"parsed_dict : {parsed_dict}\n")
+    is_web_city = website.matches(stest)
+    desc = "PASS" if (website.matches(stest)) else "FAIL"
+    print(f"{is_web_city} : {stest}")
+
+     #parse_func = use_parse_func(stest)
+     #print(f"\nUsing parse function {parse_func.__name__}")
+     #print(f"bef parsing : {stest}")
+     #parsed_desc,parsed_dict = use_parse_func(stest)(stest)
+     #print(f"parsed_desc : {parsed_desc}")
+     #print(f"parsed_dict : {parsed_dict}\n")
 
   #print("-----------------------------------------------------------------")
   #print(f"transformed : {transformed}")
   #print("-----------------------------------------------------------------")
-
-    
-     

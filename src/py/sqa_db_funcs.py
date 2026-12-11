@@ -3,7 +3,7 @@
       Functions to access the DB using SQLAlchemy...
 ============================================================
 """
-
+import zlib
 import sys
 import os.path
 
@@ -16,21 +16,20 @@ import urllib.parse
 
 #Google API imports
 import global_googles as gg
-from googleapiclient.errors import HttpError
+from   googleapiclient.errors import HttpError
 
-import desc_parsing_funcs as desc_parse      
-
+#SqlAlchemy imports
 import sqlalchemy as SQA
+from sqlalchemy import create_engine,text,inspect,String,ForeignKey
+from sqlalchemy import update as sqa_update
 
-from sqlalchemy import ForeignKey
-from sqlalchemy import String
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
-from sqlalchemy import create_engine, text,inspect
+from sqlalchemy.orm import Session
+
 from sqlalchemy.engine import URL
-import urllib.parse
 
 #PostgreSQL database connection constants
 PG_DRIVER = "postgresql+psycopg"
@@ -42,6 +41,9 @@ PG_DBNAME = "cscfindbx"
 #SqlAlchemy connection url. Initialized in sqa_init
 PG_SQA_URL = None
 
+#Local imports
+import desc_parsing_funcs as desc_parse      
+import global_googles as gg
 
 """"
  ------------------------------------------------------------------------------
@@ -131,6 +133,177 @@ def execute_sql_script(sql_fname):
 
 """
  ------------------------------------------------------------------------
+  Fix a vendor table addresses within the database
+ ------------------------------------------------------------------------
+"""
+def fix_vendor_addresses(table_name = "vendors"):
+  """ Query a table from the database contents
+
+    Args:
+       table_name: The name of the table to fix
+
+    Returns:
+        True if success False if failure
+
+    Raises:
+        Nothing
+  """
+  print(f"Begin fix the {table_name} table...")
+
+  if None == PG_SQA_URL:
+    print(f"ERROR: The SqlAclchemy URL is not initialized.")
+    return False
+
+  print(f"  Creating database engine {PG_SQA_URL}...")
+  sqa_engine = create_engine(PG_SQA_URL)
+  print(f"  Created database engine.\n")
+
+  #Check for existence of the given tablename in database.
+  sqa_inspect = inspect(sqa_engine)
+  db_tables   = sqa_inspect.get_table_names()
+  if(table_name not in db_tables):
+    print(f"ERROR: Given table name \"{table_name}\" does not exist in database tables {db_tables}")
+    return False
+
+
+  vendors_table = SQA.Table("vendors",          SQA.MetaData(),autoload_with=sqa_engine)
+  venaddr_table = SQA.Table("vendor_addresses", SQA.MetaData(),autoload_with=sqa_engine)
+
+  vendors_hdrs = vendors_table.columns.keys()
+  print(f"Table Headers:\n{vendors_hdrs}")
+  vendors_idxs = {hdr:idx for idx,hdr in enumerate(vendors_hdrs)}
+
+  vndor_idx = vendors_idxs["id"]
+  sdesc_idx = vendors_idxs["shrt_desc"]
+
+  #Get all the ids from the database...
+  vendors_id_stmt = SQA.select(vendors_table.c.id)
+  venaddr_id_stmt = SQA.select(venaddr_table.c.id)
+  with sqa_engine.connect() as sqa_conn:
+    sqa_vendors_result = sqa_conn.scalars(vendors_id_stmt).all()
+    sqa_venaddr_result = sqa_conn.scalars(venaddr_id_stmt).all()
+
+
+  if(0 == len(sqa_vendors_result)):
+    print(f"ERROR: No vendors currently in the database to fix.")
+    return False
+
+  existing_venaddr = set()
+
+  if(len(sqa_venaddr_result) > 0):
+    existing_venaddr.update(sqa_venaddr_result)
+    print(f"---Begin with existing vendor addresses: {len(existing_venaddr)}")
+
+ 
+  fixed_vendors  = []
+  added_venaddr = []
+
+  #Get the empty address vendors from the database
+  with sqa_engine.connect() as sqa_conn:
+    sqa_stmt = SQA.select(vendors_table).where(vendors_table.c.business_name == "")
+    print(f"Querying empty addresses from the {table_name} table...")
+    sqa_result = sqa_conn.execute(sqa_stmt).fetchall()
+    num_rows = len(sqa_result)
+    print(f"Queried {num_rows} empty addresses from the {table_name} table.")
+
+    for empty_row in sqa_result:
+      sdesc = empty_row[sdesc_idx]
+      try:
+       print(f"Parsing empty address: {sdesc}")
+       parse_func = desc_parse.use_parse_func(sdesc)
+       print(f"Using parse function {parse_func.__name__}")
+       if "parse_default" == parse_func.__name__ : 
+         print("")
+         continue
+
+       parsed_desc,parsed_dict = parse_func(sdesc)
+       print(f"parsed_desc : {parsed_desc}")
+       print(f"parsed_dict : {parsed_dict}\n")
+
+       query_with = parsed_desc
+       if "city_irl" in parsed_dict:
+          query_with += f",{parsed_dict["city_irl"]},{parsed_dict["state"]}"
+          print(f"query_with : {query_with}\n")
+
+       goog_businfo = gg.goog_get_business_address(query_with)
+       has_businfo  = True if len(goog_businfo) > 0 else False
+       #print(f"Got business info of {len(goog_businfo)}")
+       print(f"{goog_businfo} \n")
+       
+       if not has_businfo: continue
+       else:
+        vaddr_hash = zlib.crc32(
+                      (goog_businfo.get("street")  +
+                       goog_businfo.get("city")    +
+                       goog_businfo.get("state")   +
+                       str(goog_businfo.get("zipcode")) +
+                       goog_businfo.get("country")).encode("utf-8"))
+
+        if(vaddr_hash not in existing_venaddr):
+          existing_venaddr.add(vaddr_hash)
+          added_venaddr.append({k: v for k,v in zip(
+                  ["id",\
+                   "business_name",\
+                   "address",\
+                   "city",\
+                   "state",\
+                   "zipcode",\
+                   "country",\
+                   "phoneno"\
+                  ],\
+                  [vaddr_hash,\
+                   goog_businfo.get("busname"),\
+                   goog_businfo.get("street"),\
+                   goog_businfo.get("city"),\
+                   goog_businfo.get("state"),\
+                   goog_businfo.get("zipcode"),\
+                   goog_businfo.get("country"),\
+                   ""\
+                  ])})
+
+        fixed_vendors.append({k: v for k,v in zip(
+                  ["id",\
+                   "business_name",\
+                    "addr_id"
+                  ], 
+                  [empty_row[vndor_idx],
+                   goog_businfo.get("busname"),\
+                   vaddr_hash
+                  ])})
+
+      except Exception as err:
+        print(f"Failed parse : {sdesc}")
+        pass
+
+
+  #print(f"{fixed_vendors}")
+  #print(f"{added_venaddr}")
+
+  print(f"Adding {len(added_venaddr)} to vendor_addresses table.")
+  if(0 < len(added_venaddr)):
+    insert_venaddr = SQA.insert(venaddr_table)
+    with sqa_engine.connect() as sqa_conn:
+        sqa_conn.execute(insert_venaddr,added_venaddr) 
+        sqa_conn.commit()
+
+  print(f"Fixing {len(fixed_vendors)} in vendors table.")
+  print(fixed_vendors)
+  if(1):sys.exit(0)
+
+  if(0 < len(fixed_vendors)):
+    update_vendors = SQA.update(vendors_table)
+    with Session(sqa_engine) as sqa_session:
+        sqa_session.execute(update_vendors,fixed_vendors) 
+        sqa_session.commit()
+
+
+  return True
+
+      
+
+#======================================================================
+"""
+ ------------------------------------------------------------------------
   Query a table's contents from the database
  ------------------------------------------------------------------------
 """
@@ -147,36 +320,8 @@ def query_table_contents(table_name = "vendors"):
         Nothing
   """
   print(f"Begin querying the {table_name} table...")
-
-  if None == PG_SQA_URL:
-    print(f"ERROR: The SqlAclchemy URL is not initialized.")
-    return False
-
-  print(f"  Creating database engine {PG_SQA_URL}...")
-  sqa_engine = create_engine(PG_SQA_URL)
-  print(f"  Created database engine.\n")
-
-  #Check for existence of the given tablename in database.
-  sqa_inspect = inspect(sqa_engine)
-  db_tables   = sqa_inspect.get_table_names()
-
-  if(table_name not in db_tables):
-    print(f"ERROR: Given table name \"{table_name}\" does not exist in database tables {db_tables}")
-    return False
-  
-  db_table = SQA.Table(table_name, SQA.MetaData(),autoload_with=sqa_engine)
-  db_table_hdrs = db_table.columns.keys()
-
-  with sqa_engine.connect() as sqa_conn:
-    #Query the vendors table
-    print(f"Querying the {table_name} table...")
-    sqa_result = sqa_conn.execute(SQA.select(db_table)).fetchall()
-    print(f"Queried {len(sqa_result)} rows from the {table_name} table.")
-    print(f"{table_name} columns:\n{db_table_hdrs}")
-    print(f"------------------------------------------------------------")
-    for sqa_row in sqa_result:
-      print(sqa_row)
 #======================================================================
+
 
 """
  ------------------------------------------------------------------------
@@ -217,7 +362,6 @@ def test_table_contents(table_name = "vendors"):
 
   db_table_hdrs = db_table.columns.keys()
   print(f"Table Headers:\n{db_table_hdrs}")
-
   db_table_hdr_idxs = {hdr:idx for idx,hdr in enumerate(db_table_hdrs)}
 
 
@@ -239,9 +383,10 @@ def test_table_contents(table_name = "vendors"):
     matched_count = 0
     for sqx,sqa_row in enumerate(sqa_result):
       sdesc = sqa_row[sdesc_idx]
-      #print(f"{sqx:03d} \t {sdesc}")
+      print(f"{sqx:03d} \t {sqa_row}")
       #print(f"\"{sdesc}\",")
-      #if(1):continue
+      if(1):continue
+
       try:
        print(f"bef parsing : {sdesc}")
        parse_func = desc_parse.use_parse_func(sdesc)

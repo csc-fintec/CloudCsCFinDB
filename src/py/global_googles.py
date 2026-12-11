@@ -197,6 +197,8 @@ def goog_get_business_address(bus_desc : str = "Googleplex Mountain View"):
 
       #elif(1 == len(bus_places) or (not has_irl_city)):
       else:
+       num_bus_places = len(bus_places)
+
        for bdx,bus_place in enumerate(bus_places):
         bus_data  = bus_place.get("displayName")
         bus_name  = bus_data.get("text")
@@ -204,28 +206,31 @@ def goog_get_business_address(bus_desc : str = "Googleplex Mountain View"):
         print(f"{bdx}\t{bus_addr}")        
 
        #But just use the first one....
-       bus_place = bus_places[0]
-       bus_data  = bus_place.get("displayName")
-       bus_name  = bus_data.get("text","")
-       bus_addr  = bus_place.get("formattedAddress","")
-       print(f"Name : {bus_name}")
-       print(f"Addr : {bus_addr}")
-       try:
-        adg_parsed  = parse_funcs.adg.parse_string(bus_addr)
-        #print(adg_parsed.dump())
-        return {
-          "busname" : bus_name,
-          "street"  : adg_parsed.street,
-          "city"    : adg_parsed.city,
-          "state"   : adg_parsed.state,
-          "zipcode" : adg_parsed.zipcode,
-          "country" : adg_parsed.country,
-          "phoneno" : ""
-       }
-       except Exception as e:
-          print(f"{e}")
-          return {} 
+       for bdx,bus_place in enumerate(bus_places):
+        bus_data  = bus_place.get("displayName")
+        bus_name  = bus_data.get("text","")
+        bus_addr  = bus_place.get("formattedAddress","")
+        print(f"Name : {bus_name}")
+        print(f"Addr : {bus_addr}")
+        try:
+         adg_parsed  = parse_funcs.adg.parse_string(bus_addr)
+         #print(adg_parsed.dump())
+         return {
+           "busname" : bus_name,
+           "street"  : adg_parsed.street,
+           "city"    : adg_parsed.city,
+           "state"   : adg_parsed.state,
+           "zipcode" : adg_parsed.zipcode,
+           "country" : adg_parsed.country,
+           "phoneno" : ""
+        }
+        except Exception as e:
+          print(f"WARNING: Could not parse {bus_addr} because of error: {e}")
+          print(f"Try the next one if one exists..")
+        #continue for loop here...
 
+       print(f"WARNING: Could not use any of the address found for bus_query {bus_desc}")
+       return {} 
   
   else:
       #print(f"NOT something for bus_name {bus_name_res.text}")
