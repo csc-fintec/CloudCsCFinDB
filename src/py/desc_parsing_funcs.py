@@ -57,7 +57,7 @@ ckg_st_nm  = pp.Combine(pp.OneOrMore(ckg_st_wd),join_string=" ",adjacent=False)
 ckg_city_land = pp.Combine(pp.Word(pp.alphas + " 07") + pp.Literal(",").suppress())("city_irl")
 ckg_city_inte = pp.Combine(pp.Word(pp.nums + "-x") + pp.Optional(pp.Literal(",").suppress()))("city_vrt")
 ckg_city      = ckg_city_inte | ckg_city_land
-ckg_chkcard   = pp.Literal('Checkcard').suppress()
+ckg_chkcard   = pp.Keyword('Checkcard').suppress()
 ckg_bzip      = pp.Combine(pp.Literal('x') + pp.Word(pp.nums + "ax"))('bus_zipcode')
 ckg_state_zip = adg_us_state + pp.ZeroOrMore(pp.White(" ")).suppress() + pp.Optional(ckg_bzip)
 ckg_business  = pp.Word(pp.nums,min=1)("bus_id_no") + pp.White(" ").suppress() + ckg_st_nm("bus_textnm")
@@ -320,6 +320,100 @@ def is_desc_w_state(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
     return False
   return True if(adg_us_state.matches(sdesc_toks[0])) else False
 
+  """ 
+ --------------------------------------------------------------------------------
+    Get the address of a business from a short description
+    in the form <business name>, <city>, <state>
+    e.g.  
+         Amazon Prime*g683t8893, x-x-3080, WA
+         Gr Cnyn Activities Dep, x2757, CO
+ --------------------------------------------------------------------------------
+"""
+def parse_desc_w_des_id(sdesc_w_des_id : str = "Subscription, Des:abcde efgh, Id:c4dj7b, Indn:CSC, CO ID:x2694 Web"):
+  """ 
+   Parse a short description in the form 
+              <text>, Des:<text>, Id:<text>, Indn:<text>,CO ID:<text> <text>
+      
+    Args:
+       sdesc_w_des_id : A short description of the business, usually 
+                          obtained from the short_description
+
+    Returns:
+        If Failure  : tuple (sdesc_w_des_id,An empty dictionary}
+        If Success  : tuple ((ftxt | Des | Id), A dictionary containing the following keys
+                      {
+                        "ftxt"   : "Subscription"
+                        "Des"    : "abcde efgh"
+                        "Id"     : "c4dj7b" 
+                        "Indn"   : "CSC"
+                        "CoId"   : "x2694 Web" 
+                        city_vrt : "x2694 Web"
+                      })
+    Raises:
+        Nothing
+  """
+  
+  idx_Des  = sdesc_w_des_id.lower().find("des:")
+  idx_Id   = sdesc_w_des_id.lower().find("id:")
+  idx_Indn = sdesc_w_des_id.lower().find("indn:")
+  idx_CoId = sdesc_w_des_id.lower().find("co id:")
+
+  #Should never happen...
+  if((-1 == idx_Des)  or
+     (-1 == idx_Id)   or
+     (-1 == idx_Indn) or
+     (-1 == idx_CoId)): return sdesc_w_des_id,{}
+ 
+  tk_ftxt  = sdesc_w_des_id[0:idx_Des].replace(",","").strip()
+  str_Des  = sdesc_w_des_id[idx_Des:idx_Id].replace(",","")
+  str_Id   = sdesc_w_des_id[idx_Id:idx_Indn].replace(",","")
+  str_Indn = sdesc_w_des_id[idx_Indn:idx_CoId].replace(",","")
+  str_CoId = sdesc_w_des_id[idx_CoId:].replace(",","")
+
+  p_wrd  = pp.Word(pp.alphanums + "-#*.@&|*")
+  p_txt  = pp.Combine(pp.OneOrMore(p_wrd),join_string=" ",adjacent=False)
+  g_Des  = pp.CaselessLiteral("Des:").suppress()   + p_txt("tk_txt")
+  g_Id   = pp.CaselessLiteral("Id:").suppress()    + p_txt("tk_Id")
+  g_Indn = pp.CaselessLiteral("Indn:").suppress()  + p_txt("tk_Indn")
+  g_CoId = pp.CaselessLiteral("CO ID:").suppress() + p_txt("tk_CoId")
+
+  p_Des  = g_Des.parse_string(str_Des)
+  p_Id   = g_Id.parse_string(str_Id)
+  p_CoId = g_CoId.parse_string(str_CoId)
+  p_Indn = g_Indn.parse_string(str_Indn)
+
+  tk_Des  = p_Des[0]  if (0 < len(p_Des))  else ""
+  tk_Id   = p_Id[0]   if (0 < len(p_Id))   else ""
+  tk_Indn = p_Indn[0] if (0 < len(p_Indn)) else ""
+  tk_CoId = p_CoId[0] if (0 < len(p_CoId)) else ""
+
+  """
+  print(f"tk_ftxt - {tk_ftxt}")
+  print(f"tk_Des  - {tk_Des}")
+  print(f"tk_Id   - {tk_Id}")
+  print(f"tk_Indn - {tk_Indn}")
+  print(f"tk_CoId - {tk_CoId}")
+  """
+
+  tk_busnm = tk_Des if ("Subscription" == tk_ftxt) else tk_ftxt
+      
+  return tk_busnm,{
+                   "ftxt"    : tk_ftxt,
+                   "Des"     : tk_Des,
+                   "Id"      : tk_Id,
+                   "Indn"    : tk_Indn,
+                   "CoId"    : tk_CoId,
+                   "city_vrt": tk_CoId
+                   }
+"""
+ --------------------------------------------------------------------------------
+    A function to determine to use the parse_desc_w_state function based on the short description
+ --------------------------------------------------------------------------------
+"""
+def is_desc_w_des_id(sdesc_raw : str = "Subscription, Des:magazine, Id:co4dj7b, Indn:CSC, CO ID:x2694 Web"):
+  subs = ["Des:","Id:","Indn:","CO ID:"]
+  return True if all(sub in sdesc_raw for sub in subs) else False
+
 """
  --------------------------------------------------------------------------------
     A default parse function that does nothing and returns the original short description
@@ -337,6 +431,7 @@ def parse_default(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
 def use_parse_func(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
   if sdesc_raw.startswith("Checkcard,"): return parse_desc_w_checkcard 
   elif is_desc_w_state(sdesc_raw): return parse_desc_w_state
+  elif is_desc_w_des_id(sdesc_raw): return parse_desc_w_des_id
   else: return parse_default
 
 """
@@ -347,28 +442,16 @@ def use_parse_func(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
 
 if __name__ == "__main__":
 
-  tests_to_run = ptests.webname_tests
+  tests_to_run = ptests.des_id_tests
 
   num_tests = len(tests_to_run)
 
-  website  = pp.Combine(pp.Word(pp.alphanums + "-") + "." + pp.one_of("com gov org"))
-
   print(f"\n-----------------------------------------------------------------")
   print(f"Number of tests {num_tests}\n")
-  matched_count = 0
-
   for tdx,stest in enumerate(tests_to_run):
-    is_web_city = website.matches(stest)
-    desc = "PASS" if (website.matches(stest)) else "FAIL"
-    print(f"{is_web_city} : {stest}")
-
-     #parse_func = use_parse_func(stest)
-     #print(f"\nUsing parse function {parse_func.__name__}")
-     #print(f"bef parsing : {stest}")
-     #parsed_desc,parsed_dict = use_parse_func(stest)(stest)
-     #print(f"parsed_desc : {parsed_desc}")
-     #print(f"parsed_dict : {parsed_dict}\n")
-
-  #print("-----------------------------------------------------------------")
-  #print(f"transformed : {transformed}")
-  #print("-----------------------------------------------------------------")
+    print(stest)
+    parsed_desc,parsed_dict = parse_desc_w_des_id(stest)
+    print(f"parsed_desc : {parsed_desc}")
+    print(f"parsed_dict : {parsed_dict}\n")
+    #res = "PASS" if (is_desc_w_des_id(stest)) else "FAIL"
+    #print(f"{res}\t{stest}")

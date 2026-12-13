@@ -26,6 +26,7 @@ enum TransactTypes { //The type of the transaction that was performed
   PAYMENT
   INTEREST
   TRANSFER
+  ATMWITHDRAW
   UNKNOWN
 }
 

@@ -20,14 +20,21 @@ from   googleapiclient.errors import HttpError
 
 #SqlAlchemy imports
 import sqlalchemy as SQA
-from sqlalchemy import create_engine,text,inspect,String,ForeignKey
-from sqlalchemy import update
 
-from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy.orm import Mapped
-from sqlalchemy.orm import mapped_column
-from sqlalchemy.orm import relationship
-from sqlalchemy.orm import Session
+from sqlalchemy import text,\
+                       String,\
+                       update,\
+                       inspect,\
+                       ForeignKey,create_engine
+
+from sqlalchemy import or_  as sqa_or
+from sqlalchemy import and_ as sqa_and
+
+from sqlalchemy.orm import DeclarativeBase,\
+                           mapped_column,\
+                           relationship,\
+                           Session,\
+                           Mapped
 
 from sqlalchemy.engine import URL
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -390,20 +397,26 @@ def test_table_contents(table_name = "vendors"):
   #sqa_stmt = SQA.select(db_table).where(
   #                      db_table.c.business_name == "",
   #                      db_table.c.full_desc.startswith("CHECKCARD"))
+
   with sqa_engine.connect() as sqa_conn:
-    sqa_stmt = SQA.select(db_table).where(db_table.c.business_name == "")
+    #sqa_stmt = SQA.select(db_table).where(db_table.c.business_name == "")
+    sqa_stmt = SQA.select(db_table).where(
+                  sqa_and(db_table.c.shrt_desc.icontains("Id:"),
+                          db_table.c.shrt_desc.icontains("Des:"),
+                          db_table.c.shrt_desc.icontains("Indn:"),
+                          db_table.c.shrt_desc.icontains("CO ID:"))
+                     )
     print(f"Querying the {table_name} table...")
     sqa_result = sqa_conn.execute(sqa_stmt).fetchall()
     num_rows = len(sqa_result)
     print(f"Queried {len(sqa_result)} rows from the {table_name} table.")
-    #print(sqa_result)
-    #if(1): sys.exit(1)
+   
     matched_count = 0
     for sqx,sqa_row in enumerate(sqa_result):
       sdesc = sqa_row[sdesc_idx]
-      print(f"{sqx:03d} \t {sqa_row}")
-      #print(f"\"{sdesc}\",")
-      if(1):continue
+      #print(f"{sqx:03d} \t {sdesc}")
+      print(f"\"{sdesc}\",")
+      continue
 
       try:
        print(f"bef parsing : {sdesc}")
@@ -423,20 +436,7 @@ def test_table_contents(table_name = "vendors"):
       #  sdesc = sdesc.replace("Southwes,","Southwest,")
       #  print(f"Aft {sdesc} !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
       #print(f"-----------------------------------------")
-  """_summary_
-      try:
-        #sdesc_parsed = desc_parse.ckg.parse_string(sdesc)
-        #print(sdesc_parsed.dump())
-        #goog_businfo = gg.goog_get_business_address(sdesc_parsed.bus_textnm)
-        #has_businfo  = True if len(goog_businfo) > 0 else False
-        #print(f"Got business info of {len(goog_businfo)}")
 
-        goog_businfo = gg.goog_get_business_address(sdesc)
-        if(40 == sqx): sys.exit(1)
-
-      except Exception as err:
-         print(err)
-  """
 
 
 

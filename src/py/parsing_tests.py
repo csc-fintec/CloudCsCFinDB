@@ -232,3 +232,19 @@ webname_tests = [
   "whitehouse.gov"
 ] 
 
+xxx_id_tests = [
+  "Acorns Invest Des:goodlead S, Id:2bxqp32, Indn:chukwuweta Chukwudebe, CO ID:x2693 Web",
+]
+
+des_id_tests = [
+  "Acorns Invest Des:transfer, Id:2bxqp32, Indn:chukwuweta Chukwudebe, CO ID:x2693 Web",
+  "Subscription, Des:acorns, Id:c4dj7b, Indn:chukwuweta Chukwudebe, CO ID:x2694 Web",
+  "Goodleap Servici, Des:goodleap S Id:st-i6j3k7a3b7d3, Indn:chukwuweta Chukwudebe, CO ID:x8598 Web",
+  "Wobo.ai, Des:wobo.ai, Id:st-i7w8y1u9w6k6, Indn:chukwuweta S Chukwudeb, CO ID:x8598 Web",
+  "Tesla Motors, Des:tesla Moto Id:2x90sjn06tdjbfv, Indn:chukwuweta Chukwudebe, CO ID:x7729 Web",
+  "Rocket Money, Des:premium, Id:st-f9d6z4n9z5i9, Indn:chukwuweta Chukwudebe, co ID:x8598 Ccd",
+  "Pl*commoninteres Des:web Pmts, Id:4pyl24, Indn:chukwuweta Chukwudebe, Co ID:x4437 Web",
+  "Pl*paylease, Des:web Pmts, Id:tnyl24, Indn:chukwuweta Chukwudebe, CO Id:x7225 Web",
+]
+
+
