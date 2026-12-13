@@ -208,8 +208,15 @@ def fix_vendor_addresses(table_name = "vendors"):
 
   #Get the empty address vendors from the database
   with sqa_engine.connect() as sqa_conn:
-    sqa_stmt = SQA.select(vendors_table).where(vendors_table.c.business_name == "")
+
+    #sqa_stmt = SQA.select(vendors_table).where(vendors_table.c.business_name == "")
     print(f"Querying empty addresses from the {table_name} table...")
+    sqa_stmt = SQA.select(vendors_table).where(
+                  sqa_and(vendors_table.c.shrt_desc.icontains("Id:"),
+                          vendors_table.c.shrt_desc.icontains("Des:"),
+                          vendors_table.c.shrt_desc.icontains("Indn:"),
+                          vendors_table.c.shrt_desc.icontains("CO ID:")))
+
     sqa_result = sqa_conn.execute(sqa_stmt).fetchall()
     num_rows = len(sqa_result)
     print(f"Queried {num_rows} empty addresses from the {table_name} table.")
@@ -236,7 +243,7 @@ def fix_vendor_addresses(table_name = "vendors"):
        goog_businfo = gg.goog_get_business_address(query_with)
        has_businfo  = True if len(goog_businfo) > 0 else False
        #print(f"Got business info of {len(goog_businfo)}")
-       print(f"{goog_businfo} \n")
+       print(f"{goog_businfo}\n")
        
        if not has_businfo: continue
        else:
@@ -283,9 +290,9 @@ def fix_vendor_addresses(table_name = "vendors"):
         print(f"Failed parse : {sdesc}")
         pass
 
-
-  #print(f"{fixed_vendors}")
-  #print(f"{added_venaddr}")
+  print(f"Num fixed_vendors : {len(fixed_vendors)}")
+  print(f"Num fixed_venaddr : {len(added_venaddr)}")
+  if(1): sys.exit()
 
   print(f"Adding {len(added_venaddr)} to vendor_addresses table...")
   if(0 < len(added_venaddr)):

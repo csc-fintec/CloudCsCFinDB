@@ -14,6 +14,7 @@ import requests
 
 import pyparsing as pp
 import parsing_tests as ptests
+import coid_tests as ctests
 
 #-----------------------------------------------------------------------------
 # Define a quick grammer for parsing addresses...
@@ -370,7 +371,7 @@ def parse_desc_w_des_id(sdesc_w_des_id : str = "Subscription, Des:abcde efgh, Id
   str_Indn = sdesc_w_des_id[idx_Indn:idx_CoId].replace(",","")
   str_CoId = sdesc_w_des_id[idx_CoId:].replace(",","")
 
-  p_wrd  = pp.Word(pp.alphanums + "-#*.@&|*")
+  p_wrd  = pp.Word(pp.alphanums + "-#*.@&|*_")
   p_txt  = pp.Combine(pp.OneOrMore(p_wrd),join_string=" ",adjacent=False)
   g_Des  = pp.CaselessLiteral("Des:").suppress()   + p_txt("tk_txt")
   g_Id   = pp.CaselessLiteral("Id:").suppress()    + p_txt("tk_Id")
@@ -396,6 +397,7 @@ def parse_desc_w_des_id(sdesc_w_des_id : str = "Subscription, Des:abcde efgh, Id
   """
 
   tk_busnm = tk_Des if ("Subscription" == tk_ftxt) else tk_ftxt
+  tk_busnm = tk_Id  if ("Paypal" == tk_ftxt) else tk_ftxt
       
   return tk_busnm,{
                    "ftxt"    : tk_ftxt,
@@ -411,8 +413,9 @@ def parse_desc_w_des_id(sdesc_w_des_id : str = "Subscription, Des:abcde efgh, Id
  --------------------------------------------------------------------------------
 """
 def is_desc_w_des_id(sdesc_raw : str = "Subscription, Des:magazine, Id:co4dj7b, Indn:CSC, CO ID:x2694 Web"):
-  subs = ["Des:","Id:","Indn:","CO ID:"]
-  return True if all(sub in sdesc_raw for sub in subs) else False
+  subs = ["des:","id:","indn:","co id:"]
+  slwr = sdesc_raw.lower()
+  return True if all(sub in slwr for sub in subs) else False
 
 """
  --------------------------------------------------------------------------------
@@ -442,7 +445,7 @@ def use_parse_func(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
 
 if __name__ == "__main__":
 
-  tests_to_run = ptests.des_id_tests
+  tests_to_run = ctests.coid_tests
 
   num_tests = len(tests_to_run)
 

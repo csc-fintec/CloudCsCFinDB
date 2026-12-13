@@ -232,11 +232,16 @@ webname_tests = [
   "whitehouse.gov"
 ] 
 
-xxx_id_tests = [
+des_id_tests = [
   "Acorns Invest Des:goodlead S, Id:2bxqp32, Indn:chukwuweta Chukwudebe, CO ID:x2693 Web",
+  "Paypal, Des:inst Xfer, Id:dropbox, Indn:chukwuweta Chukwudebe, CO Id:paypalsi77 Web",
+  "Paypal, Des:inst Xfer, Id:espn Plus, Indn:chukwuweta Chukwudebe, CO Id:paypalsi77 Web",
+  "Paypal, Des:inst Xfer, Id:onnit Labs 6052, Indn:chukwuweta Chukwudebe, CO Id:paypalsi77 Web",
+  "Paypal, Des:purchase,  Id:patreon, Member, Indn:chukwuweta Chukwudebe, CO Id:paypalsi77 Web",
 ]
 
-des_id_tests = [
+xxx_id_tests = [
+
   "Acorns Invest Des:transfer, Id:2bxqp32, Indn:chukwuweta Chukwudebe, CO ID:x2693 Web",
   "Subscription, Des:acorns, Id:c4dj7b, Indn:chukwuweta Chukwudebe, CO ID:x2694 Web",
   "Goodleap Servici, Des:goodleap S Id:st-i6j3k7a3b7d3, Indn:chukwuweta Chukwudebe, CO ID:x8598 Web",
