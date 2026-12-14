@@ -280,7 +280,7 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
      fdx = 0  
 
      #------------------------------------------------------------------
-     # Go through all the rows of the spreadsheet, check the vendors 
+     # Go through all the rows of the spreadsheet, check if the vendors 
      # already exist, and add them to a running tally if not,
      # stop every DB_ADD_TEMPO times to add them...
      #------------------------------------------------------------------
@@ -320,52 +320,54 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
           if(taddr_hash not in existing_venaddr):
             existing_venaddr.add(taddr_hash)
             vaddr_hash = taddr_hash
-            vendaddr_cols = [
-              "id",
-              "business_name",
-              "address",
-              "city",
-              "state",
-              "zipcode",
-              "country",
-              "phoneno"
-            ]
-            vendaddr_vals = [
-              vaddr_hash,
-              goog_businfo.get("busname"),
-              goog_businfo.get("street"),
-              goog_businfo.get("city"),
-              goog_businfo.get("state"),
-              goog_businfo.get("zipcode"),
-              goog_businfo.get("country"),
-              ""
-            ]
-            venaddr_addrows_list.append({k: v for k,v in zip(vendaddr_cols,vendaddr_vals)})
+            venaddr_addrows_list.append({k: v for k,v in zip(
+                           [
+                            "id",
+                            "business_name",
+                            "address",
+                            "city",
+                            "state",
+                            "zipcode",
+                            "country",
+                            "phoneno"
+                          ],
+                          [
+                            vaddr_hash,
+                            goog_businfo.get("busname"),
+                            goog_businfo.get("street"),
+                            goog_businfo.get("city"),
+                            goog_businfo.get("state"),
+                            goog_businfo.get("zipcode"),
+                            goog_businfo.get("country"),
+                            ""
+                           ])})
+            #venaddr_addrows_list.append({k: v for k,v in zip(vendaddr_cols,vendaddr_vals)})
           #
           else: vaddr_hash = taddr_hash
 
         else:
           print(f"NO ADDRESS FOR {shrt_desc}")
 
-        vendor_cols = [
-            "id",
-            "type",
-            "business_name",
-            "shrt_desc",
-            "full_desc",
-            "website",
-            "addr_id"
-        ]
-        vendor_vals = [
-            vend_hash,
-            "GENERAL",
-             goog_businfo.get("busname") if has_businfo else "",
-             shrt_desc,
-             full_desc,
-             "",
-             vaddr_hash
-        ]
-        vendors_addrows_list.append({k: v for k,v in zip(vendor_cols,vendor_vals)})
+        vendors_addrows_list.append({k: v for k,v in zip(
+                                [
+                                  "id",
+                                  "type",
+                                  "business_name",
+                                  "shrt_desc",
+                                  "full_desc",
+                                  "website",
+                                  "addr_id"
+                                ],
+                                [
+                                  vend_hash,
+                                  "GENERAL",
+                                  goog_businfo.get("busname") if has_businfo else "",
+                                  shrt_desc,
+                                  full_desc,
+                                  "",
+                                  vaddr_hash
+                                ])})
+        #vendors_addrows_list.append({k: v for k,v in zip(vendor_cols,vendor_vals)})
 
         bAddToDb = True if(0 == (len(vendors_addrows_list) % DB_ADD_TEMPO)) else False
         if (True == bAddToDb): add_vend_db()
@@ -399,65 +401,68 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
                        goog_businfo.get("country")
                       ).encode("utf-8"))
 
-          #Existing financial address  
-          if(taddr_hash not in existing_finaddr):
+          #IN existing financial address  
+          if (taddr_hash in existing_finaddr): 
+            faddr_hash = taddr_hash #Remember to set faddr to the existing hash...
+          #NOT in existing financial address  
+          else:
             existing_finaddr.add(taddr_hash)
             faddr_hash = taddr_hash
-            finaddr_cols = [
-              "id",
-              "location_name",
-              "address",
-              "city",
-              "state",
-              "zipcode",
-              "country",
-              "phoneno"
-            ]
-            finaddr_vals = [
-              faddr_hash,
-              goog_businfo.get("busname"),
-              goog_businfo.get("street"),
-              goog_businfo.get("city"),
-              goog_businfo.get("state"),
-              goog_businfo.get("zipcode"),
-              goog_businfo.get("country"),
-              ""
-            ]
-            finaddr_addrows_list.append({k: v for k,v in zip(finaddr_cols,finaddr_vals)})
-
-          else: faddr_hash = taddr_hash #Remember to set faddr to the existing hash...
+            finaddr_addrows_list.append({k: v for k,v in zip(
+                                          [
+                                            "id",
+                                            "location_name",
+                                            "address",
+                                            "city",
+                                            "state",
+                                            "zipcode",
+                                            "country",
+                                            "phoneno"
+                                          ],
+                                          [
+                                            faddr_hash,
+                                            goog_businfo.get("busname"),
+                                            goog_businfo.get("street"),
+                                            goog_businfo.get("city"),
+                                            goog_businfo.get("state"),
+                                            goog_businfo.get("zipcode"),
+                                            goog_businfo.get("country"),
+                                            ""
+                                          ])})
+            #finaddr_addrows_list.append({k: v for k,v in zip(finaddr_cols,finaddr_vals)})
 
 
         date_str = datetime.now().strftime("%m-%d-%Y")
         type_str = "BANK" if ("BANKS" == spreadsheet_ky) else "CCARD"
 
-        finst_cols = [
-            "id",              #fininst_addrow[col] = fina_hash
-            "type",            #fininst_addrow[col] = type_str
-            "institution",     #fininst_addrow[col] = instut
-            "accnumb_abrv",    #fininst_addrow[col] = acntno 
-            "account_desc",    #fininst_addrow[col] = acntnm 
-            "routing_numb",    #fininst_addrow[col] = acntnm 
-            "account_numb",    #fininst_addrow[col] = acntnm 
-            "balance",         #fininst_addrow[col] = 0.00
-            "interest_rate",   #fininst_addrow[col] = 0.00
-            "expiration_date", #fininst_addrow[col] = date_str 
-            "addr_id"          #fininst_addrow[col] = faddr_hash
-        ]
-        finst_vals = [
-            fina_hash,
-            type_str,
-            instut,
-            acntno,
-            acntnm,
-            "",
-            "",
-            0.00,
-            0.00,
-            date_str,
-            faddr_hash
-        ]
-        fininst_addrows_list.append({k: v for k,v in zip(finst_cols,finst_vals)})
+        fininst_addrows_list.append({k: v for k,v in zip(
+                                          [
+                                            "id",             #fininst_addrow[col] = fina_hash
+                                            "type",           #fininst_addrow[col] = type_str
+                                            "institution",    #fininst_addrow[col] = instut
+                                            "accnumb_abrv",   #fininst_addrow[col] = acntno 
+                                            "account_desc",   #fininst_addrow[col] = acntnm 
+                                            "routing_numb",   #fininst_addrow[col] = acntnm 
+                                            "account_numb",   #fininst_addrow[col] = acntnm 
+                                            "balance",        #fininst_addrow[col] = 0.00
+                                            "interest_rate",  #fininst_addrow[col] = 0.00
+                                            "expiration_date",#fininst_addrow[col] = date_str 
+                                            "addr_id"         #fininst_addrow[col] = faddr_hash
+                                          ],
+                                          [
+                                            fina_hash,
+                                            type_str,
+                                            instut,
+                                            acntno,
+                                            acntnm,
+                                            "",
+                                            "",
+                                            0.00,
+                                            0.00,
+                                            date_str,
+                                            faddr_hash
+                                          ])})
+        #fininst_addrows_list.append({k: v for k,v in zip(finst_cols,finst_vals)})
 
      #---End of for loop 
      #================================================================

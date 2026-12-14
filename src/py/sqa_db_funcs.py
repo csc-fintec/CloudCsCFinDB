@@ -141,6 +141,33 @@ def execute_sql_script(sql_fname):
 
 """
  ------------------------------------------------------------------------
+  Build the financial information lists
+ ------------------------------------------------------------------------
+"""
+def build_digi_finance_lists(
+             diginame: str, 
+             new_finance: list,exs_finance: set[int],
+             new_address: list,exs_address: set[int]):
+  """ Add to the financial information 
+
+    Args:
+
+    Returns:
+        True if success False if failure
+
+    Raises:
+        Nothing
+  """
+  print(f"Building financial information for digital {diginame}...")
+  fina_hash = zlib.crc32((diginame + diginame + diginame).encode("utf-8"))
+  goog_businfo = gg.goog_get_business_address(diginame)
+  has_businfo  = True if len(goog_businfo) > 0 else False
+  print(f"Business Address: {goog_businfo}")
+
+  if(1): sys.exit(1)
+
+"""
+ ------------------------------------------------------------------------
   Fix a vendor table addresses within the database
  ------------------------------------------------------------------------
 """
@@ -174,43 +201,63 @@ def fix_vendor_addresses(table_name = "vendors"):
     return False
 
 
-  vendors_table = SQA.Table("vendors",          SQA.MetaData(),autoload_with=sqa_engine)
-  venaddr_table = SQA.Table("vendor_addresses", SQA.MetaData(),autoload_with=sqa_engine)
+  vendors_table = SQA.Table("vendors",              SQA.MetaData(),autoload_with=sqa_engine)
+  venaddr_table = SQA.Table("vendor_addresses",     SQA.MetaData(),autoload_with=sqa_engine)
+  fininst_table = SQA.Table("financial_instruments",SQA.MetaData(),autoload_with=sqa_engine)
+  finaddr_table = SQA.Table("financial_addresses",  SQA.MetaData(),autoload_with=sqa_engine)
 
   vendors_hdrs = vendors_table.columns.keys()
   print(f"Table Headers:\n{vendors_hdrs}")
   vendors_idxs = {hdr:idx for idx,hdr in enumerate(vendors_hdrs)}
 
-  vndor_idx = vendors_idxs["id"]
+  vndid_idx = vendors_idxs["id"]
   sdesc_idx = vendors_idxs["shrt_desc"]
 
   #Get all the ids from the database...
   vendors_id_stmt = SQA.select(vendors_table.c.id)
   venaddr_id_stmt = SQA.select(venaddr_table.c.id)
+  fininst_id_stmt = SQA.select(fininst_table.c.id)
+  finaddr_id_stmt = SQA.select(finaddr_table.c.id)
+
   with sqa_engine.connect() as sqa_conn:
-    sqa_vendors_result = sqa_conn.scalars(vendors_id_stmt).all()
-    sqa_venaddr_result = sqa_conn.scalars(venaddr_id_stmt).all()
+    sqa_vendors_list = sqa_conn.scalars(vendors_id_stmt).all()
+    sqa_venaddr_list = sqa_conn.scalars(venaddr_id_stmt).all()
+    sqa_fininst_list = sqa_conn.scalars(fininst_id_stmt).all()
+    sqa_finaddr_list = sqa_conn.scalars(finaddr_id_stmt).all()
 
-
-  if(0 == len(sqa_vendors_result)):
+  if(0 == len(sqa_vendors_list)):
     print(f"ERROR: No vendors currently in the database to fix.")
     return False
 
   existing_venaddr = set()
+  existing_finaddr = set()
+  existing_fininst = set()
 
-  if(len(sqa_venaddr_result) > 0):
-    existing_venaddr.update(sqa_venaddr_result)
+  if(len(sqa_venaddr_list) > 0):
+    existing_venaddr.update(sqa_venaddr_list)
     print(f"---Begin with existing vendor addresses: {len(existing_venaddr)}")
 
- 
-  fixed_vendors  = []
-  added_venaddr = []
+  if(len(sqa_fininst_list) > 0):
+    existing_fininst.update(sqa_fininst_list)
+    print(f"---Begin with existing financial instruments: {len(existing_fininst)}")
 
-  #Get the empty address vendors from the database
+  if(len(sqa_finaddr_list) > 0):
+    existing_finaddr.update(sqa_finaddr_list)
+    print(f"---Begin with existing financial addresses: {len(existing_finaddr)}")
+
+  fixed_vendors = []
+
+  added_venaddr = []
+  added_fininst = []
+  added_finaddr = []
+
+  #Get the problematic address vendors from the database
   with sqa_engine.connect() as sqa_conn:
 
+    print(f"Querying problem vendors from the {table_name} table...")
+
     #sqa_stmt = SQA.select(vendors_table).where(vendors_table.c.business_name == "")
-    print(f"Querying empty addresses from the {table_name} table...")
+
     sqa_stmt = SQA.select(vendors_table).where(
                   sqa_and(vendors_table.c.shrt_desc.icontains("Id:"),
                           vendors_table.c.shrt_desc.icontains("Des:"),
@@ -219,14 +266,16 @@ def fix_vendor_addresses(table_name = "vendors"):
 
     sqa_result = sqa_conn.execute(sqa_stmt).fetchall()
     num_rows = len(sqa_result)
-    print(f"Queried {num_rows} empty addresses from the {table_name} table.")
+    print(f"Queried {num_rows} problem vendors from the {table_name} table.")
 
     for empty_row in sqa_result:
       sdesc = empty_row[sdesc_idx]
       try:
-       print(f"Parsing empty address: {sdesc}")
+       print(f"Parsing problem address: {sdesc}")
        parse_func = desc_parse.use_parse_func(sdesc)
        print(f"Using parse function {parse_func.__name__}")
+
+       #Dont have a solution...
        if "parse_default" == parse_func.__name__ : 
          print("")
          continue
@@ -234,6 +283,8 @@ def fix_vendor_addresses(table_name = "vendors"):
        parsed_desc,parsed_dict = parse_func(sdesc)
        print(f"parsed_desc : {parsed_desc}")
        print(f"parsed_dict : {parsed_dict}\n")
+
+       parsed_ftxt = parsed_dict.get("ftxt","") if "parse_desc_w_des_id" == parse_func.__name__  else ""
 
        query_with = parsed_desc
        if "city_irl" in parsed_dict:
@@ -267,12 +318,12 @@ def fix_vendor_addresses(table_name = "vendors"):
                    "phoneno"
                   ],
                   [vaddr_hash,
-                   goog_businfo.get("busname"),
-                   goog_businfo.get("street"),
-                   goog_businfo.get("city"),
-                   goog_businfo.get("state"),
-                   goog_businfo.get("zipcode"),
-                   goog_businfo.get("country"),
+                   goog_businfo.get("busname",""),
+                   goog_businfo.get("street",""),
+                   goog_businfo.get("city",""),
+                   goog_businfo.get("state",""),
+                   goog_businfo.get("zipcode",""),
+                   goog_businfo.get("country",""),
                    ""
                   ])})
 
@@ -281,15 +332,33 @@ def fix_vendor_addresses(table_name = "vendors"):
                    "business_name",
                     "addr_id"
                   ], 
-                  [empty_row[vndor_idx],
-                   goog_businfo.get("busname"),
+                  [empty_row[vndid_idx],
+                   goog_businfo.get("busname",""),
                    vaddr_hash
                   ])})
+        
+       diginm = \
+       parsed_desc if (desc_parse.is_digital(parsed_desc)) else \
+       parsed_ftxt if (desc_parse.is_digital(parsed_ftxt)) else ""
 
+       print(f"!!! DIGINAME : {diginm}")
+     
+       if(desc_parse.is_digital(diginm)):
+          print(f"!!! DIGITAL : {sdesc}")
+          build_digi_finance_lists(
+             diginm, 
+             added_fininst, existing_fininst,
+             added_finaddr, existing_finaddr
+          )
+          
+          
       except Exception as err:
         print(f"Failed parse : {sdesc}")
+        print(f"{err}")
         pass
-
+      # End of processing of row
+      #------------------------------------------------------------------      
+        
   print(f"Num fixed_vendors : {len(fixed_vendors)}")
   print(f"Num fixed_venaddr : {len(added_venaddr)}")
   if(1): sys.exit()
@@ -414,19 +483,19 @@ def test_table_contents(table_name = "vendors"):
                           db_table.c.shrt_desc.icontains("CO ID:"))
                      )
     print(f"Querying the {table_name} table...")
-    sqa_result = sqa_conn.execute(sqa_stmt).fetchall()
-    num_rows = len(sqa_result)
-    print(f"Queried {len(sqa_result)} rows from the {table_name} table.")
+    sqa_rows = sqa_conn.execute(sqa_stmt).fetchall()
+    num_rows = len(sqa_rows)
+    print(f"Queried {len(sqa_rows)} rows from the {table_name} table.")
    
     matched_count = 0
-    for sqx,sqa_row in enumerate(sqa_result):
+    for sqx,sqa_row in enumerate(sqa_rows):
       sdesc = sqa_row[sdesc_idx]
       #print(f"{sqx:03d} \t {sdesc}")
-      print(f"\"{sdesc}\",")
-      continue
+      #print(f"\"{sdesc}\",")
+      #continue
 
       try:
-       print(f"bef parsing : {sdesc}")
+       print(f"bef parsing - {sdesc}")
        parse_func = desc_parse.use_parse_func(sdesc)
        print(f"Using parse function {parse_func.__name__}")
        parsed_desc,parsed_dict = parse_func(sdesc)

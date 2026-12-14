@@ -104,6 +104,7 @@ swsg_tests = [
 "CLR*StretchLabx9757 x-x5848, CA"
 ]
 
+
 #passing short descrition with state tests
 swsg_tests_pass = [
 "Kindle+*qb35i6dh3 x-x-3080 WA",
@@ -250,6 +251,12 @@ xxx_id_tests = [
   "Rocket Money, Des:premium, Id:st-f9d6z4n9z5i9, Indn:chukwuweta Chukwudebe, co ID:x8598 Ccd",
   "Pl*commoninteres Des:web Pmts, Id:4pyl24, Indn:chukwuweta Chukwudebe, Co ID:x4437 Web",
   "Pl*paylease, Des:web Pmts, Id:tnyl24, Indn:chukwuweta Chukwudebe, CO Id:x7225 Web",
+]
+
+digi_tests = [
+  "Paypal",
+  "Venmo",
+  "Zelle payment to, Savannah Randall, Conf# s9n4hllfa"
 ]
 
 

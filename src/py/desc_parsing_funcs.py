@@ -209,19 +209,19 @@ def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"
   tk_spn_idf   = pp.Word(pp.alphas)
 
   #A city with two names e.g. Sioux City
-  tk_dbl_cty = pp.Keyword("City")
+  tk_two_cty = pp.Keyword("City")
 
   spn_city  = pp.Combine((tk_spn_los | tk_spn_san | tk_spn_santa)("tk_bef") + \
                               pp.White(" ")("tk_btw") + \
                               tk_spn_idf("tk_aft"))
 
-  dbl_city  = pp.Combine(tk_spn_idf("tk_bef")    + \
+  two_city  = pp.Combine(tk_spn_idf("tk_bef")    + \
                          pp.White(" ")("tk_btw") + \
-                         (tk_dbl_cty)("tk_aft"))
+                         (tk_two_cty)("tk_aft"))
 
-  cmplx_city = spn_city | dbl_city
+  cmplx_city = spn_city | two_city
 
-  web_city   = pp.Combine(pp.Word(pp.alphanums + "-") + "." + pp.one_of("com gov org"))
+  web_city   = pp.Combine(pp.Word(pp.alphanums + "-") + "." + pp.one_of("com gov org ai"))
 
   #print(f"Found : {spn_city.search_string(sdesc_w_state)}")
   #result = "PASS" if (spn_city.matches(sdesc_w_state)) else "FAIL"
@@ -236,12 +236,6 @@ def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"
     return f"{tks.tk_bef}{tks.tk_aft}"
   cmplx_city.set_parse_action(gather_transformed)
 
-  #for tdx,stest in enumerate(ptests.swsg_tests_spanish):
-  #  #result = "PASS" if (spn_city.matches(stest)) else "FAIL"
-  #  result = "PASS" if 0 < len(cmplx_city.search_string(stest,1).as_list()) else "FAIL"
-  #  print(f"{result} : {stest}")
-  #if(1):sys.exit(1)
-
   sdesc_to_parse = sdesc_w_state if not has_transforms else cmplx_city.transform_string(sdesc_w_state)
 
   #print(f"transformed    : {transformed}")
@@ -251,15 +245,15 @@ def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"
   try:
 
     sdesc_parsed = swsg.parse_string(sdesc_to_parse).as_dict()
+    #Switch back the transformed 
     if (0 < len(transformed)) and \
        ("tk_city" in sdesc_parsed) and \
        (sdesc_parsed["tk_city"] in transformed): 
-       sdesc_parsed["tk_city"] = transformed[sdesc_parsed["tk_city"]]  
+        sdesc_parsed["tk_city"] = transformed[sdesc_parsed["tk_city"]]  
     #print(f"sdesc_parsed : {sdesc_parsed}")
     bustxt_val   = sdesc_parsed.get("tk_busnm","") 
     parsed_city  = sdesc_parsed.get("tk_city","")
     #parsed_city  = sdesc_parsed("tk_city","")
-
 
     is_web_city = web_city.matches(parsed_city)
     is_vrt_city = sws_city_obs.matches(parsed_city)
@@ -283,7 +277,7 @@ def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"
      
     #print(f"Parsed\t{sdesc_to_parse}\t{sdesc_parsed}")
 
-
+    #Switch back the transformed 
     if (0 < len(transformed)) and \
        ("tk_city" in sdesc_parsed) and \
        (sdesc_parsed["tk_city"] in transformed): 
@@ -310,15 +304,15 @@ def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"
 
 """
  --------------------------------------------------------------------------------
-    A function to determine to use the parse_desc_w_state function based on the short description
+    A function to determine to use the parse_desc_w_state function based on the
+    short description
  --------------------------------------------------------------------------------
 """
 def is_desc_w_state(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
   sdesc_raw_rvsd = " ".join(sdesc_raw.split()[::-1])
   sdesc_toks = sdesc_raw_rvsd.split()
   #print(f"Rvsd : {sdesc_toks}")
-  if(0 == len(sdesc_toks)):
-    return False
+  if(0 == len(sdesc_toks)): return False
   return True if(adg_us_state.matches(sdesc_toks[0])) else False
 
   """ 
@@ -371,7 +365,7 @@ def parse_desc_w_des_id(sdesc_w_des_id : str = "Subscription, Des:abcde efgh, Id
   str_Indn = sdesc_w_des_id[idx_Indn:idx_CoId].replace(",","")
   str_CoId = sdesc_w_des_id[idx_CoId:].replace(",","")
 
-  p_wrd  = pp.Word(pp.alphanums + "-#*.@&|*_")
+  p_wrd  = pp.Word(pp.alphanums + "-#*.@&*_")
   p_txt  = pp.Combine(pp.OneOrMore(p_wrd),join_string=" ",adjacent=False)
   g_Des  = pp.CaselessLiteral("Des:").suppress()   + p_txt("tk_txt")
   g_Id   = pp.CaselessLiteral("Id:").suppress()    + p_txt("tk_Id")
@@ -396,10 +390,10 @@ def parse_desc_w_des_id(sdesc_w_des_id : str = "Subscription, Des:abcde efgh, Id
   print(f"tk_CoId - {tk_CoId}")
   """
 
-  tk_busnm = tk_Des if ("Subscription" == tk_ftxt) else tk_ftxt
-  tk_busnm = tk_Id  if ("Paypal" == tk_ftxt) else tk_ftxt
-      
-  return tk_busnm,{
+  busdesc = tk_Des if (tk_ftxt == "Subscription") else \
+            tk_Id  if (tk_ftxt == "Paypal") else tk_ftxt
+
+  return busdesc,{
                    "ftxt"    : tk_ftxt,
                    "Des"     : tk_Des,
                    "Id"      : tk_Id,
@@ -414,8 +408,8 @@ def parse_desc_w_des_id(sdesc_w_des_id : str = "Subscription, Des:abcde efgh, Id
 """
 def is_desc_w_des_id(sdesc_raw : str = "Subscription, Des:magazine, Id:co4dj7b, Indn:CSC, CO ID:x2694 Web"):
   subs = ["des:","id:","indn:","co id:"]
-  slwr = sdesc_raw.lower()
-  return True if all(sub in slwr for sub in subs) else False
+  sdesc_lwr = sdesc_raw.lower()
+  return True if all(sub in sdesc_lwr for sub in subs) else False
 
 """
  --------------------------------------------------------------------------------
@@ -436,6 +430,17 @@ def use_parse_func(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
   elif is_desc_w_state(sdesc_raw): return parse_desc_w_state
   elif is_desc_w_des_id(sdesc_raw): return parse_desc_w_des_id
   else: return parse_default
+"""
+
+ --------------------------------------------------------------------------------
+    A function to determine whether the given string fits into the class of 
+    digital financial instruments e.g. Paypal or Venmo
+ --------------------------------------------------------------------------------
+"""
+def is_digital(sdesc_raw : str = "Venmo"):
+  subs = ["venmo","paypal","zelle"]
+  sdesc_lwr = sdesc_raw.lower()
+  return True if any(sub in sdesc_lwr for sub in subs) else False
 
 """
   -------------------------------------------------------------------------
@@ -445,16 +450,16 @@ def use_parse_func(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
 
 if __name__ == "__main__":
 
-  tests_to_run = ctests.coid_tests
+  tests_to_run = ptests.digi_tests
 
   num_tests = len(tests_to_run)
 
   print(f"\n-----------------------------------------------------------------")
   print(f"Number of tests {num_tests}\n")
   for tdx,stest in enumerate(tests_to_run):
-    print(stest)
-    parsed_desc,parsed_dict = parse_desc_w_des_id(stest)
-    print(f"parsed_desc : {parsed_desc}")
-    print(f"parsed_dict : {parsed_dict}\n")
-    #res = "PASS" if (is_desc_w_des_id(stest)) else "FAIL"
-    #print(f"{res}\t{stest}")
+    #print(stest)
+    #parsed_desc,parsed_dict = parse_desc_w_des_id(stest)
+    #print(f"parsed_desc : {parsed_desc}")
+    #print(f"parsed_dict : {parsed_dict}\n")
+    res = "PASS" if (is_digital(stest)) else "FAIL"
+    print(f"{res}\t{stest}")
