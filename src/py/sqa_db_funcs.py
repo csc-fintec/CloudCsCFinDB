@@ -75,7 +75,7 @@ def sqa_init():
                   username=PG_USER,
                   password=pgdb_passwd,
                   host=PG_HOST,
-                  port=PG_PORT,
+                  port=int(PG_PORT),
                   database="cscfindbx"
       )
       print("Initialized SqlAlchemy URL connection.")
@@ -288,7 +288,7 @@ def fix_vendor_addresses(table_name = "vendors"):
 
        query_with = parsed_desc
        if "city_irl" in parsed_dict:
-          query_with += f",{parsed_dict["city_irl"]},{parsed_dict["state"]}"
+          query_with += f",{parsed_dict.get("city_irl","")},{parsed_dict.get("state","")}"
           print(f"query_with : {query_with}\n")
 
        goog_businfo = gg.goog_get_business_address(query_with)
@@ -299,10 +299,10 @@ def fix_vendor_addresses(table_name = "vendors"):
        if not has_businfo: continue
        else:
         vaddr_hash = zlib.crc32(
-                      (goog_businfo.get("street")  +
-                       goog_businfo.get("city")    +
-                       goog_businfo.get("state")   +
-                       str(goog_businfo.get("zipcode")) +
+                      (goog_businfo.get("street","")  +
+                       goog_businfo.get("city","")    +
+                       goog_businfo.get("state","")   +
+                       str(goog_businfo.get("zipcode","")) +
                        goog_businfo.get("country")).encode("utf-8"))
 
         if(vaddr_hash not in existing_venaddr):
@@ -338,13 +338,14 @@ def fix_vendor_addresses(table_name = "vendors"):
                   ])})
         
        diginm = \
-       parsed_desc if (desc_parse.is_digital(parsed_desc)) else \
-       parsed_ftxt if (desc_parse.is_digital(parsed_ftxt)) else ""
+        parsed_desc if (desc_parse.is_digital(parsed_desc)) else \
+        parsed_ftxt if (desc_parse.is_digital(parsed_ftxt)) else ""
 
        print(f"!!! DIGINAME : {diginm}")
      
        if(desc_parse.is_digital(diginm)):
           print(f"!!! DIGITAL : {sdesc}")
+          print(f"!!! DIGNAME : {diginm}")
           build_digi_finance_lists(
              diginm, 
              added_fininst, existing_fininst,

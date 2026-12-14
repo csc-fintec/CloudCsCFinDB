@@ -14,7 +14,7 @@ import requests
 
 import pyparsing as pp
 import parsing_tests as ptests
-import coid_tests as ctests
+#import coid_tests as ctests
 
 #-----------------------------------------------------------------------------
 # Define a quick grammer for parsing addresses...
@@ -324,7 +324,8 @@ def is_desc_w_state(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
          Gr Cnyn Activities Dep, x2757, CO
  --------------------------------------------------------------------------------
 """
-def parse_desc_w_des_id(sdesc_w_des_id : str = "Subscription, Des:abcde efgh, Id:c4dj7b, Indn:CSC, CO ID:x2694 Web"):
+def parse_desc_w_des_id(
+    sdesc_w_des_id : str = "Subscription, Des:abcde efgh, Id:c4dj7b, Indn:CSC, CO ID:x2694 Web")->tuple[str,dict]:
   """ 
    Parse a short description in the form 
               <text>, Des:<text>, Id:<text>, Indn:<text>,CO ID:<text> <text>
@@ -393,14 +394,14 @@ def parse_desc_w_des_id(sdesc_w_des_id : str = "Subscription, Des:abcde efgh, Id
   busdesc = tk_Des if (tk_ftxt == "Subscription") else \
             tk_Id  if (tk_ftxt == "Paypal") else tk_ftxt
 
-  return busdesc,{
-                   "ftxt"    : tk_ftxt,
-                   "Des"     : tk_Des,
-                   "Id"      : tk_Id,
-                   "Indn"    : tk_Indn,
-                   "CoId"    : tk_CoId,
-                   "city_vrt": tk_CoId
-                   }
+  return str(busdesc),{
+                       "ftxt"    : tk_ftxt,
+                       "Des"     : tk_Des,
+                       "Id"      : tk_Id,
+                       "Indn"    : tk_Indn,
+                       "CoId"    : tk_CoId,
+                       "city_vrt": tk_CoId
+                      }
 """
  --------------------------------------------------------------------------------
     A function to determine to use the parse_desc_w_state function based on the short description
