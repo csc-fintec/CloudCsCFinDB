@@ -7,6 +7,7 @@ import zlib
 import sys
 import os.path
 
+from datetime import datetime
 from dotenv import load_dotenv
 
 from typing import List
@@ -15,12 +16,11 @@ from typing import Optional
 import urllib.parse
 
 #Google API imports
-import global_googles as gg
+
 from   googleapiclient.errors import HttpError
 
 #SqlAlchemy imports
 import sqlalchemy as SQA
-
 from sqlalchemy import text,\
                        String,\
                        update,\
@@ -39,50 +39,11 @@ from sqlalchemy.orm import DeclarativeBase,\
 from sqlalchemy.engine import URL
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-#PostgreSQL database connection constants
-PG_DRIVER = "postgresql+psycopg"
-PG_USER   = "legba"
-PG_HOST   = "localhost"
-PG_PORT   = "5432"
-PG_DBNAME = "cscfindbx"
-
-#SqlAlchemy connection url. Initialized in sqa_init
-PG_SQA_URL = None
 
 #Local imports
 import desc_parsing_funcs as desc_parse      
 import global_googles as gg
-
-""""
- ------------------------------------------------------------------------------
-  Initialize the SQLAlchemy URL and database.
-------------------------------------------------------------------------------
-"""
-def sqa_init():
-
-  global PG_SQA_URL
-
-  print("Initializing SqlAlchemy URL connection...")
-  if os.path.exists("./.env"):
-    load_dotenv()
-    pgdb_passwd = os.getenv("ENV_PGDB_PASSWORD")
-
-    if not pgdb_passwd:
-      raise ValueError("The PostGreSQL password found in env. Check .env file")
-    else:
-      PG_SQA_URL = URL.create(
-                  drivername=PG_DRIVER,
-                  username=PG_USER,
-                  password=pgdb_passwd,
-                  host=PG_HOST,
-                  port=int(PG_PORT),
-                  database="cscfindbx"
-      )
-      print("Initialized SqlAlchemy URL connection.")
-  else:    
-      raise ValueError("Missing .env for SqlAlchemy connection credentials")
-
-#===========================================================================
+import sqa_db_globals as sdg
 
 """
 ------------------------------------------------------------------------
@@ -102,13 +63,13 @@ def execute_sql_script(sql_fname):
         Nothing
   """
   print(f"Executing sql script {sql_fname} on the database.")
-  if None == PG_SQA_URL:
+  if None == sdg.PG_SQA_URL:
     print(f"ERROR: The SqlAclchemy URL is not initialized.")
     return False
 
   #Create a database engine using SQLAlchemy
-  print(f"Creating database engine {PG_SQA_URL}...")
-  sqa_engine = create_engine(PG_SQA_URL)
+  print(f"Creating database engine {sdg.PG_SQA_URL}...")
+  sqa_engine = create_engine(sdg.G_SQA_URL)
   print(f"Created database engine")
 
   #open the SQL script file and read its contents  
@@ -151,6 +112,11 @@ def build_digi_finance_lists(
   """ Add to the financial information 
 
     Args:
+        new_finance : a list of the new finacials to add to
+        exs_finance : a list of the existing finacials ids
+        new_address : a list of the new finacials addresses to add to
+        exs_address : a list of the existing finacials ids to add to
+
 
     Returns:
         True if success False if failure
@@ -158,13 +124,96 @@ def build_digi_finance_lists(
     Raises:
         Nothing
   """
-  print(f"Building financial information for digital {diginame}...")
-  fina_hash = zlib.crc32((diginame + diginame + diginame).encode("utf-8"))
-  goog_businfo = gg.goog_get_business_address(diginame)
-  has_businfo  = True if len(goog_businfo) > 0 else False
-  print(f"Business Address: {goog_businfo}")
 
-  if(1): sys.exit(1)
+  print(f"Building digital fiancial info for {diginame}...")
+  print(f"---Existing financial instruments: {len(exs_finance)}")
+  print(f"---Existing financial addresses:   {len(exs_address)}")
+
+
+  #------------------------------------------------------------------
+  #    Adding the financials information...
+  #------------------------------------------------------------------
+  fina_hash = zlib.crc32((diginame + diginame + diginame).encode("utf-8"))
+  if(fina_hash in exs_finance):
+    print(f"|** Existing Digital\n") 
+    return
+  else:
+    print(f"|++ Add new  Digital\n") 
+    exs_finance.add(fina_hash)
+    faddr_hash = sdg.DB_EMPTYADDR_HASH
+    goog_businfo = gg.goog_get_business_address(diginame)
+    has_businfo  = True if len(goog_businfo) > 0 else False
+    print(f"Financial Address: {goog_businfo}")
+    if has_businfo:
+      taddr_hash = zlib.crc32(
+                      (goog_businfo.get("street")  +
+                       goog_businfo.get("city")    +
+                       goog_businfo.get("state")   +
+                       str(goog_businfo.get("zipcode")) +
+                       goog_businfo.get("country")
+                      ).encode("utf-8"))
+
+       #IN existing financial address  
+      if (taddr_hash in exs_address): 
+          faddr_hash = taddr_hash #Remember to set faddr to the existing addr hash...
+      #NOT in existing financial address  
+      else:
+        exs_address.add(taddr_hash)
+        faddr_hash = taddr_hash
+        new_address.append({k: v for k,v in zip(
+                                          [
+                                            "id",
+                                            "location_name",
+                                            "address",
+                                            "city",
+                                            "state",
+                                            "zipcode",
+                                            "country",
+                                            "phoneno"
+                                          ],
+                                          [
+                                            faddr_hash,
+                                            goog_businfo.get("busname"),
+                                            goog_businfo.get("street"),
+                                            goog_businfo.get("city"),
+                                            goog_businfo.get("state"),
+                                            goog_businfo.get("zipcode"),
+                                            goog_businfo.get("country"),
+                                            ""
+                                          ])})
+
+
+        date_str = datetime.now().strftime("%m-%d-%Y")
+        type_str = "DIGITAL"
+
+        new_finance.append({k: v for k,v in zip(
+                                          [
+                                            "id",             #fininst_addrow[col] = fina_hash
+                                            "type",           #fininst_addrow[col] = type_str
+                                            "institution",    #fininst_addrow[col] = instut
+                                            "accnumb_abrv",   #fininst_addrow[col] = acntno 
+                                            "account_desc",   #fininst_addrow[col] = acntnm 
+                                            "routing_numb",   #fininst_addrow[col] = acntnm 
+                                            "account_numb",   #fininst_addrow[col] = acntnm 
+                                            "balance",        #fininst_addrow[col] = 0.00
+                                            "interest_rate",  #fininst_addrow[col] = 0.00
+                                            "expiration_date",#fininst_addrow[col] = date_str 
+                                            "addr_id"         #fininst_addrow[col] = faddr_hash
+                                          ],
+                                          [
+                                            fina_hash,
+                                            type_str,
+                                            diginame,
+                                            diginame,
+                                            diginame,
+                                            "",
+                                            "",
+                                            0.00,
+                                            0.00,
+                                            date_str,
+                                            faddr_hash
+                                          ])})
+
 
 """
  ------------------------------------------------------------------------
@@ -185,12 +234,12 @@ def fix_vendor_addresses(table_name = "vendors"):
   """
   print(f"Begin fix the {table_name} table...")
 
-  if None == PG_SQA_URL:
+  if None == sdg.PG_SQA_URL:
     print(f"ERROR: The SqlAclchemy URL is not initialized.")
     return False
 
-  print(f"  Creating database engine {PG_SQA_URL}...")
-  sqa_engine = create_engine(PG_SQA_URL)
+  print(f"  Creating database engine {sdg.PG_SQA_URL}...")
+  sqa_engine = create_engine(sdg.PG_SQA_URL)
   print(f"  Created database engine.\n")
 
   #Check for existence of the given tablename in database.
@@ -271,7 +320,7 @@ def fix_vendor_addresses(table_name = "vendors"):
     for empty_row in sqa_result:
       sdesc = empty_row[sdesc_idx]
       try:
-       print(f"Parsing problem address: {sdesc}")
+       print(f"\nParsing problem address: {sdesc}")
        parse_func = desc_parse.use_parse_func(sdesc)
        print(f"Using parse function {parse_func.__name__}")
 
@@ -296,7 +345,8 @@ def fix_vendor_addresses(table_name = "vendors"):
        #print(f"Got business info of {len(goog_businfo)}")
        print(f"{goog_businfo}\n")
        
-       if not has_businfo: continue
+       if not has_businfo:
+         pass
        else:
         vaddr_hash = zlib.crc32(
                       (goog_businfo.get("street","")  +
@@ -336,12 +386,13 @@ def fix_vendor_addresses(table_name = "vendors"):
                    goog_businfo.get("busname",""),
                    vaddr_hash
                   ])})
-        
+
+       #Check if the financial is digital
        diginm = \
         parsed_desc if (desc_parse.is_digital(parsed_desc)) else \
         parsed_ftxt if (desc_parse.is_digital(parsed_ftxt)) else ""
 
-       print(f"!!! DIGINAME : {diginm}")
+       #print(f"!!! DIGINAME : {diginm}")
      
        if(desc_parse.is_digital(diginm)):
           print(f"!!! DIGITAL : {sdesc}")
@@ -362,7 +413,26 @@ def fix_vendor_addresses(table_name = "vendors"):
         
   print(f"Num fixed_vendors : {len(fixed_vendors)}")
   print(f"Num fixed_venaddr : {len(added_venaddr)}")
-  if(1): sys.exit()
+  print(f"Num added_finacials : {len(added_fininst)}")
+  print(f"Num added_finaddres : {len(added_finaddr)}")
+  #:w
+  # if(1): sys.exit()
+
+  print(f"Adding {len(added_finaddr)} to finacial_addresses table...")
+  if(0 < len(added_finaddr)):
+    insert_finaddr = SQA.insert(finaddr_table)
+    with sqa_engine.connect() as sqa_conn:
+        sqa_conn.execute(insert_finaddr,added_finaddr) 
+        sqa_conn.commit()
+        print(f"Added {len(added_finaddr)} to finacial_addresses table.")
+
+  print(f"Adding {len(added_fininst)} to finacial_instruments table...")
+  if(0 < len(added_fininst)):
+    insert_fininst = SQA.insert(fininst_table)
+    with sqa_engine.connect() as sqa_conn:
+        sqa_conn.execute(insert_fininst,added_fininst) 
+        sqa_conn.commit()
+        print(f"Added {len(added_fininst)} to finacial_instruments table.")
 
   print(f"Adding {len(added_venaddr)} to vendor_addresses table...")
   if(0 < len(added_venaddr)):
@@ -397,7 +467,6 @@ def fix_vendor_addresses(table_name = "vendors"):
         #sqa_session.commit()
         print(f"Fixed {len(fixed_vendors)} in vendors table.")
        """
-
 
   return True
 
@@ -444,7 +513,7 @@ def test_table_contents(table_name = "vendors"):
   """
   print(f"Begin test {table_name} table...")
 
-  if None == PG_SQA_URL:
+  if None == sdg.PG_SQA_URL:
     print(f"ERROR: The SqlAclchemy URL is not initialized.")
     return False
 

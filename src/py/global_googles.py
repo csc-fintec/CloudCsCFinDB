@@ -135,9 +135,13 @@ def goog_get_business_address(bus_desc : str = "Googleplex Mountain View"):
                              #else (bus_desc,{})
 
   print(f"bef parsing : {bus_desc}")
-  parse_func = parse_funcs.use_parse_func(bus_desc)
-  print(f"Using parse function {parse_func.__name__}")
-  parsed_busnm,parsed_dict = parse_func(bus_desc)
+  if not parse_funcs.is_digital(bus_desc):
+    parse_func = parse_funcs.use_parse_func(bus_desc)
+    print(f"Using parse function {parse_func.__name__}")
+    parsed_busnm,parsed_dict = parse_func(bus_desc)
+  else:  
+    parsed_busnm,parsed_dict = (bus_desc,{})
+
   print(f"parsed_desc : {parsed_busnm}")
   print(f"parsed_dict : {parsed_dict}\n")
 

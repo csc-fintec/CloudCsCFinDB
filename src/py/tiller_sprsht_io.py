@@ -29,7 +29,8 @@ from sqlalchemy import create_engine, text,inspect
 from sqlalchemy.engine import URL
 import urllib.parse
 
-import sqa_db_funcs as sdf 
+import sqa_db_funcs   as sdf 
+import sqa_db_globals as sdg
 
 #Tiller spreadsheet data reader constants
 TILLER_SPRSH_ID_BANKS    = "1qQKOMJGwyh2Eh9PTCp5UGFWvWpBasuB5xSkndKIKgRU"
@@ -63,26 +64,6 @@ TILLER_TRSC_HDR_IDXS =  {
 	 "Category Hint": 14
 }
 
-#Database constants
-DB_EMPTYADDR_HASH  =  zlib.crc32(
-                   ("NO location_name"  +
-                    "NO address"        +
-                    "NO city"           +
-                    "NO state"          +
-                    "NO zipcode"        +
-                    "NO country"        +
-                    "NO phoneno").encode("utf-8"))
-
-DB_EMPTYADDR_LIST = [{
-      "id"            : DB_EMPTYADDR_HASH,
-      "location_name" : "NO location_name",
-      "address"       : "NO address",
-      "city"          : "NO city",
-      "state"         : "XX",
-      "zipcode"       : "XXXXX",
-      "country"       : "XXX",
-      "phoneno"       : ""
-  }]
 
 #How many records for one add requst to the database
 DB_ADD_TEMPO=50
@@ -139,7 +120,7 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
     print(f"!!! Inserting empty address into into the database\n")
     empaddr_insert = SQA.insert(db_table)
     with sqa_engine.begin() as sqa_conn:
-         sqa_conn.execute(empaddr_insert, DB_EMPTYADDR_LIST) 
+         sqa_conn.execute(empaddr_insert, sdg.DB_EMPTYADDR_LIST) 
     print(f"!!! -------------------------------------------------------------------\n")
   #-------------------------------------------------------------------------------
   #print(f"Vendors columns: {vendors_columns}")
@@ -301,7 +282,7 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
       if(vend_hash not in existing_vendors):
         existing_vendors.add(vend_hash)
         vdx = vdx + 1
-        vaddr_hash = DB_EMPTYADDR_HASH
+        vaddr_hash = sdg.DB_EMPTYADDR_HASH
         print(f"+++ {rdx} from spreadsheet is {vdx} new vendor.")
         print(f"    {len(shrt_desc)} : {shrt_desc}")
         print(f"    {len(full_desc)} : {full_desc}")
@@ -383,7 +364,7 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
       if(fina_hash not in existing_fininst):
         existing_fininst.add(fina_hash)
         fdx = fdx + 1
-        faddr_hash = DB_EMPTYADDR_HASH
+        faddr_hash = sdg.DB_EMPTYADDR_HASH
         print(f"+++ {fdx} new financial to add.")
         print(f"    {len(instut)} : {instut}")
         print(f"    {len(acntno)} : {acntno}")

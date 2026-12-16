@@ -29,7 +29,8 @@ from sqlalchemy import create_engine, text,inspect
 from sqlalchemy.engine import URL
 import urllib.parse
 
-import sqa_db_funcs as sdf 
+import sqa_db_funcs   as sdf 
+import sqa_db_globals as sdg 
 
 import tiller_sprsht_io as tsi
 
@@ -139,7 +140,7 @@ if __name__ == "__main__":
     gg.goog_init()
 
     #Initialize the SqlAlchemy information
-    sdf.sqa_init()
+    sdg.sqa_init()
 
     #Query Table
     if(opts.qry_tname):
