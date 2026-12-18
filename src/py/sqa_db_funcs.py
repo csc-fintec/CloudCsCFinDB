@@ -305,13 +305,13 @@ def fix_vendor_addresses(table_name = "vendors"):
 
     print(f"Querying problem vendors from the {table_name} table...")
 
-    #sqa_stmt = SQA.select(vendors_table).where(vendors_table.c.business_name == "")
+    sqa_stmt = SQA.select(vendors_table).where(vendors_table.c.business_name == "")
 
-    sqa_stmt = SQA.select(vendors_table).where(
-                  sqa_and(vendors_table.c.shrt_desc.icontains("Id:"),
-                          vendors_table.c.shrt_desc.icontains("Des:"),
-                          vendors_table.c.shrt_desc.icontains("Indn:"),
-                          vendors_table.c.shrt_desc.icontains("CO ID:")))
+    #sqa_stmt = SQA.select(vendors_table).where(
+    #              sqa_and(vendors_table.c.shrt_desc.icontains("Id:"),
+    #                      vendors_table.c.shrt_desc.icontains("Des:"),
+    #                      vendors_table.c.shrt_desc.icontains("Indn:"),
+    #                      vendors_table.c.shrt_desc.icontains("CO ID:")))
 
     sqa_result = sqa_conn.execute(sqa_stmt).fetchall()
     num_rows = len(sqa_result)
@@ -325,7 +325,7 @@ def fix_vendor_addresses(table_name = "vendors"):
        print(f"Using parse function {parse_func.__name__}")
 
        #Dont have a solution...
-       if "parse_default" == parse_func.__name__ : 
+       if not "parse_desc_purchase_w_state" == parse_func.__name__ : 
          print("")
          continue
 
@@ -344,6 +344,7 @@ def fix_vendor_addresses(table_name = "vendors"):
        has_businfo  = True if len(goog_businfo) > 0 else False
        #print(f"Got business info of {len(goog_businfo)}")
        print(f"{goog_businfo}\n")
+       #if(1):continue
        
        if not has_businfo:
          pass
@@ -517,8 +518,8 @@ def test_table_contents(table_name = "vendors"):
     print(f"ERROR: The SqlAclchemy URL is not initialized.")
     return False
 
-  print(f"  Creating database engine {PG_SQA_URL}...")
-  sqa_engine = create_engine(PG_SQA_URL)
+  print(f"  Creating database engine {sdg.PG_SQA_URL}...")
+  sqa_engine = create_engine(sdg.PG_SQA_URL)
   print(f"  Created database engine.\n")
 
   #Check for existence of the given tablename in database.
@@ -545,13 +546,13 @@ def test_table_contents(table_name = "vendors"):
   #                      db_table.c.full_desc.startswith("CHECKCARD"))
 
   with sqa_engine.connect() as sqa_conn:
-    #sqa_stmt = SQA.select(db_table).where(db_table.c.business_name == "")
-    sqa_stmt = SQA.select(db_table).where(
-                  sqa_and(db_table.c.shrt_desc.icontains("Id:"),
-                          db_table.c.shrt_desc.icontains("Des:"),
-                          db_table.c.shrt_desc.icontains("Indn:"),
-                          db_table.c.shrt_desc.icontains("CO ID:"))
-                     )
+    sqa_stmt = SQA.select(db_table).where(db_table.c.business_name == "")
+    #sqa_stmt = SQA.select(db_table).where(
+    #              sqa_and(db_table.c.shrt_desc.icontains("Id:"),
+    #                      db_table.c.shrt_desc.icontains("Des:"),
+    #                      db_table.c.shrt_desc.icontains("Indn:"),
+    #                      db_table.c.shrt_desc.icontains("CO ID:"))
+    #                 )
     print(f"Querying the {table_name} table...")
     sqa_rows = sqa_conn.execute(sqa_stmt).fetchall()
     num_rows = len(sqa_rows)
@@ -560,14 +561,23 @@ def test_table_contents(table_name = "vendors"):
     matched_count = 0
     for sqx,sqa_row in enumerate(sqa_rows):
       sdesc = sqa_row[sdesc_idx]
+      #print(f"Row: {sqa_row}")
       #print(f"{sqx:03d} \t {sdesc}")
       #print(f"\"{sdesc}\",")
       #continue
 
       try:
-       print(f"bef parsing - {sdesc}")
+       #print(f"Parsing - {sdesc}")
        parse_func = desc_parse.use_parse_func(sdesc)
-       print(f"Using parse function {parse_func.__name__}")
+       #print(f"Uses parse function {parse_func.__name__}\n")
+
+       if "parse_desc_w_state" == parse_func.__name__ : 
+        print(f"\"{sdesc}\",")
+
+       continue
+        #pass
+
+       if(1):continue
        parsed_desc,parsed_dict = parse_func(sdesc)
        print(f"parsed_desc : {parsed_desc}")
        print(f"parsed_dict : {parsed_dict}\n")

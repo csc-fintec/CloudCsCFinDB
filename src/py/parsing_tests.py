@@ -257,6 +257,42 @@ digi_tests = [
   "Paypal",
   "Venmo",
   "Zelle payment to, Savannah Randall, Conf# s9n4hllfa"
+"11/25 #x1028 Purchase",
+"10/24 #x8343 Purchase",
 ]
+
+purch_w_state_tests = [
+"Target T-2581, 11/25 #x1028 Purchase, Target T-2581, San Jose, CA",
+"Sei X7983, 10/24 #x8343 Purchase, Sei X7983, Monterey, CA",
+]
+
+purchase_w_state_tests = [
+"Target T-2581, 11/25 #x1028 Purchase,  Sei X7983, Monterey, CA",
+"Bart-clipper M, 10/12 #x2973 Purchase, 1755 Milpitas Blv, Milpitas, CA",
+"Bart-clipper M, 10/12 #x0579 Purchase, 1755 Milpitas Blv, Milpitas, CA",
+"Unisport Socce, 09/05 #x0788 Purchase, Unisport Soccer, Carlsbad, CA",
+"Petsmart # 141, 09/08 #x1456 Purchase, Petsmart # 1418, San Jose, CA",
+"Target T-2581, 08/25 #x2373 Purchase, Target T-2581, San Jose, CA",
+"Costco Gas #10, 06/27 #x5802 Purchase, Costco Gas #1004, San Jose, CA",
+"O'reilly 2558, 06/27 #x4650 Purchase, O'reilly 2558, Milpitas, CA",
+"Costco Whse #1, 06/12 #x3801 Purchase, Costco Whse #1004, San Jose, CA",
+"Usps Po Xx4962, 06/05 #x1920 Purchase, Usps Po x6201, Milpitas, CA",
+"El Puerto, 05/23 #x2508 Purchase, El Puerto, Fremont, CA",
+"Michaels Store, 03/11 #x1410 Purchase, 15 Ranch Dr, Milpitas, CA",
+"Usps Po Xx4962, 03/07 #x3143 Purchase, Usps Po x6201, Milpitas, CA",
+"Target T-2581, 03/03 #x2277 Purchase, Target T-2581, San Jose, CA",
+"Target T-0626, 02/07 #x5969 Purchase, Target T-0626, San Jose, CA",
+"Target T-0626, 02/08 #x1320 Purchase, Target T-0626, San Jose, CA",
+"Target T-0626, 02/08 #x6734 Purchase, Target T-0626, San Jose, CA",
+"Costco Whse #1, 02/15 #x3880 Purchase, Costco Whse #1004, San Jose, CA",
+"Walgreens Stor, 12/17 #x0540 Purchase, Walgreens Store 3, Milpitas, CA",
+"Costco Whse #1, 12/17 #x2261 Purchase, Costco Whse #1004, San Jose, CA",
+"Airfield, Airf, 01/28 #x3662 Purchase, Airfield, Airfiel, San Jose, CA",
+"Usps Po Xx6999, 01/21 #x0708 Purchase, Usps Po x9902, Santa Clara, CA",
+"Grand Gas Unio, 12/06 #x3377 Purchase, Grand Gas Union, San Jose, CA",
+"Deluxe Foods O, 11/13 #x8874 Purchase, Deluxe Foods Of, Aptos, CA",
+"Lucky #727.mil, 10/29 #x5882 Purchase, Lucky #727.milp, Milpitas, CA",
+]
+
 
 

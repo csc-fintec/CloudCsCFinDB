@@ -209,7 +209,7 @@ def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"
   tk_spn_idf   = pp.Word(pp.alphas)
 
   #A city with two names e.g. Sioux City
-  tk_two_cty = pp.Keyword("City")
+  tk_two_cty = pp.Keyword("City") | pp.Keyword("View")
 
   spn_city  = pp.Combine((tk_spn_los | tk_spn_san | tk_spn_santa)("tk_bef") + \
                               pp.White(" ")("tk_btw") + \
@@ -302,6 +302,7 @@ def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"
   except Exception as err:
      return sdesc_w_state,{}
 
+
 """
  --------------------------------------------------------------------------------
     A function to determine to use the parse_desc_w_state function based on the
@@ -314,6 +315,74 @@ def is_desc_w_state(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
   #print(f"Rvsd : {sdesc_toks}")
   if(0 == len(sdesc_toks)): return False
   return True if(adg_us_state.matches(sdesc_toks[0])) else False
+
+
+pug_day   = pp.Word(pp.nums,exact=2)
+pug_month = pp.Word(pp.nums,exact=2)
+pug_date  = pp.Combine(pug_month + pp.Literal('/') + pug_day)("tk_date")
+#pug_acnt  = pp.Combine(pp.Literal("#x") + pp.Word(pp.nums))('tk_acnt')
+pug_acnt  = pp.Word(pp.nums + '#x')('tk_acnt')
+pug_prch  = pp.Literal("Purchase")('tk_purchase')
+pug       = pug_date + pug_acnt + pug_prch
+
+pug_wrd  = pp.Word(pp.alphanums + "-'#*.@&|*+")
+pug_txt  = pp.Combine(pp.OneOrMore(sws_wd),join_string=" ",adjacent=False)
+
+pug       = pug_txt("tk_bus_1")            + pp.Literal(',').suppress() + \
+            pug_date.suppress() + pug_acnt.suppress() + pug_prch.suppress() + pp.Literal(',').suppress() + \
+            pug_txt("tk_bus_2")            + pp.Literal(',').suppress() + \
+            pug_txt("tk_city")             + pp.Literal(',').suppress() + \
+            adg_us_state("tk_state")
+
+
+def parse_desc_purchase_w_state(sdesc_w_state : str = "El Puerto, 05/23 #x2508 Purchase, El Puerto, Fremont, CA"):
+  """ 
+   Parse a short description in the form <business_name>, <city>, <state> 
+      
+    Args:
+       sdesc_w_state : A short description of the business, usually 
+                       obtained from the short_description
+
+    Returns:
+        If Failure  : tuple (sdesc_w_desc,An empty dictionary}
+        If Success  : tuple (parsed_business_name, A dictionary containing the following keys
+                      {
+                        "bustxt" : ...
+                        "state"  : ...
+                         city_irl: ...
+                      }
+            city_irl is used if city is real city name like "San Jose" or "Oakland"
+    Raises:
+        Nothing
+  """
+
+  try:
+    sdesc_parsed = pug.parse_string(sdesc_w_state).as_dict()
+    bustxt_val   = sdesc_parsed.get("tk_bus_1","")
+
+    return bustxt_val,{
+                       "state"    : sdesc_parsed.get("tk_state",""),
+                       "bustxt"   : sdesc_parsed.get("tk_bus_1",""),
+                       "city_irl" : sdesc_parsed.get("tk_city","")
+                       }
+  except Exception as err:
+    print(err)
+    return sdesc_w_state,{}
+
+"""
+ --------------------------------------------------------------------------------
+    A function to determine to use the parse_desc_purchase_w_state function based on the
+    short description
+ --------------------------------------------------------------------------------
+"""
+def is_desc_purchase_w_state(sdesc_raw : str = "El Puerto, 05/23 #x2508 Purchase, El Puerto, Fremont, CA"):
+  sdesc_raw_rvsd = " ".join(sdesc_raw.split()[::-1])
+  sdesc_toks = sdesc_raw_rvsd.split()
+  ends_w_state = True if(adg_us_state.matches(sdesc_toks[0])) else False
+  matches = (pug_date + pug_acnt + pug_prch).search_string(sdesc_raw)
+  has_matches = True if (0 < len(matches)) else False
+  return True if (ends_w_state and has_matches) else False
+
 
   """ 
  --------------------------------------------------------------------------------
@@ -428,6 +497,7 @@ def parse_default(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
 """
 def use_parse_func(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
   if sdesc_raw.startswith("Checkcard,"): return parse_desc_w_checkcard 
+  elif is_desc_purchase_w_state(sdesc_raw): return parse_desc_purchase_w_state
   elif is_desc_w_state(sdesc_raw): return parse_desc_w_state
   elif is_desc_w_des_id(sdesc_raw): return parse_desc_w_des_id
   else: return parse_default
@@ -451,16 +521,20 @@ def is_digital(sdesc_raw : str = "Venmo"):
 
 if __name__ == "__main__":
 
-  tests_to_run = ptests.digi_tests
+  tests_to_run = ptests.purchase_w_state_tests
 
   num_tests = len(tests_to_run)
 
   print(f"\n-----------------------------------------------------------------")
   print(f"Number of tests {num_tests}\n")
   for tdx,stest in enumerate(tests_to_run):
+    #matches = pug.search_string(stest)
+    #parsed_dict = pug.parse_string(stest).as_dict()
+    #print(f"matches : {len(matches)}\t{stest}\n{matches}\n")
     #print(stest)
     #parsed_desc,parsed_dict = parse_desc_w_des_id(stest)
-    #print(f"parsed_desc : {parsed_desc}")
+    #print(f"parse       : {stest}")
     #print(f"parsed_dict : {parsed_dict}\n")
-    res = "PASS" if (is_digital(stest)) else "FAIL"
+
+    res = "PASS" if (is_desc_purchase_w_state(stest)) else "FAIL"
     print(f"{res}\t{stest}")
