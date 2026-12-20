@@ -291,7 +291,6 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
         print(f"    {len(shrt_desc)} : {shrt_desc}")
         print(f"    {len(full_desc)} : {full_desc}")
 
-
         goog_businfo = gg.goog_get_business_address(shrt_desc)
         has_businfo  = True if len(goog_businfo) > 0 else False
         #print(f"Got business info of {len(goog_businfo)}")
