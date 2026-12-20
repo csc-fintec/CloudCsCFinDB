@@ -64,9 +64,10 @@ TILLER_TRSC_HDR_IDXS =  {
 	 "Category Hint": 14
 }
 
-
 #How many records for one add requst to the database
 DB_ADD_TEMPO=50
+
+import desc_parsing_funcs as desc_parse  
 
 # =========================================================
 
@@ -97,8 +98,8 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
     return
 
   #Create a database engine using SQLAlchemy
-  print(f"  Creating database engine {sdf.PG_SQA_URL}...")
-  sqa_engine = create_engine(sdf.PG_SQA_URL)
+  print(f"  Creating database engine {sdg.PG_SQA_URL}...")
+  sqa_engine = create_engine(sdg.PG_SQA_URL)
   print(f"  Created database engine.\n")
 
   vendors_table = SQA.Table("vendors",          SQA.MetaData(),autoload_with=sqa_engine)
@@ -117,7 +118,7 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
   #-------------------------------------------------------------------------------
   def add_emptyaddr_to(db_table):
     print(f"\n!!!!----------------------------------------------------------------")
-    print(f"!!! Inserting empty address into into the database\n")
+    print(f"!!! Inserting empty address in table {db_table.name} in the database\n")
     empaddr_insert = SQA.insert(db_table)
     with sqa_engine.begin() as sqa_conn:
          sqa_conn.execute(empaddr_insert, sdg.DB_EMPTYADDR_LIST) 
@@ -193,22 +194,22 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
   #-------------------------------------------------------------------------------
   def add_vend_db():
     print(f"\n!!!!----------------------------------------------------------------")
-    print(f"!!! Inserting {len(vendors_addrows_list)} new vendors into the database")
-    print(f"!!! Inserting {len(venaddr_addrows_list)} new vendor addresses into the database\n")
+    print(f"!!! Inserting {len(adding_vendors)} new vendors into the database")
+    print(f"!!! Inserting {len(adding_venaddr)} new vendor addresses into the database\n")
     #print(f"---\n{vendors_many_list}\n---\n")
     #print(f"---\n{venaddr_many_list}\n---\n")
     vendors_insert = SQA.insert(vendors_table)
     venaddr_insert = SQA.insert(venaddr_table)
-    have_venaddr  = True if len(venaddr_addrows_list) > 0 else False
+    have_venaddr  = True if len(adding_venaddr) > 0 else False
     with sqa_engine.begin() as sqa_conn:
         if have_venaddr: 
-          sqa_conn.execute(venaddr_insert, venaddr_addrows_list) 
-        sqa_conn.execute(vendors_insert, vendors_addrows_list)
-    print(f"!!! Inserted {len(vendors_addrows_list)} new vendors into the database.")
-    print(f"!!! Inserted {len(venaddr_addrows_list)} new vendor addresses into the database\n")
+          sqa_conn.execute(venaddr_insert, adding_venaddr) 
+        sqa_conn.execute(vendors_insert, adding_vendors)
+    print(f"!!! Inserted {len(adding_vendors)} new vendors into the database.")
+    print(f"!!! Inserted {len(adding_venaddr)} new vendor addresses into the database\n")
     #print(f"!!! -------------------------------------------------------------------\n")
-    vendors_addrows_list.clear()
-    venaddr_addrows_list.clear()
+    adding_vendors.clear()
+    adding_venaddr.clear()
   #-------------------------------------------------------------------------------
 
   #-------------------------------------------------------------------------------
@@ -216,20 +217,20 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
   #-------------------------------------------------------------------------------
   def add_fina_db():
     print(f"\n!!!!----------------------------------------------------------------")
-    print(f"!!! Inserting {len(fininst_addrows_list)} new financial business  into the database.")
-    print(f"!!! Inserting {len(finaddr_addrows_list)} new financial addresses into the database.")
-    have_finaddr  = True if len(finaddr_addrows_list) > 0 else False
+    print(f"!!! Inserting {len(adding_fininst)} new financial business  into the database.")
+    print(f"!!! Inserting {len(adding_finaddr)} new financial addresses into the database.")
+    have_finaddr  = True if len(adding_finaddr) > 0 else False
     fininst_insert = SQA.insert(fininst_table)
     finaddr_insert = SQA.insert(finaddr_table)
     with sqa_engine.begin() as sqa_conn:
         if have_finaddr: 
-          sqa_conn.execute(finaddr_insert, finaddr_addrows_list)
-        sqa_conn.execute(fininst_insert, fininst_addrows_list) 
-    print(f"!!! Inserted {len(fininst_addrows_list)} new financial business  into the database.")
-    print(f"!!! Inserted {len(finaddr_addrows_list)} new financial addresses into the database.")
+          sqa_conn.execute(finaddr_insert, adding_finaddr)
+        sqa_conn.execute(fininst_insert, adding_fininst) 
+    print(f"!!! Inserted {len(adding_fininst)} new financial business  into the database.")
+    print(f"!!! Inserted {len(adding_finaddr)} new financial addresses into the database.")
     print(f"!!!!----------------------------------------------------------------\n")
-    fininst_addrows_list.clear()
-    finaddr_addrows_list.clear()
+    adding_fininst.clear()
+    adding_finaddr.clear()
   #----------------------------------------------------------------------------------
 
   try:
@@ -252,13 +253,16 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
      acntno_idx    = TILLER_TRSC_HDR_IDXS["Account #"]  #Not actual account number. An abriavation e.g. X1245
      instut_idx    = TILLER_TRSC_HDR_IDXS["Institution"]
 
-     vendors_addrows_list = []
-     venaddr_addrows_list = []
-     finaddr_addrows_list = []
-     fininst_addrows_list = []
+     adding_vendors = []
+     adding_venaddr = []
+     adding_fininst = []
+     adding_finaddr = []
 
      vdx = 0 
      fdx = 0  
+
+     print(f"!!! Existing {len(existing_venaddr)} addresses in database : {venaddr_table.name}")
+     print(f"!!! Existing {len(existing_finaddr)} addresses in database : {finaddr_table.name}")
 
      #------------------------------------------------------------------
      # Go through all the rows of the spreadsheet, check if the vendors 
@@ -274,7 +278,7 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
       acntnm    = spsht_row[acntnm_idx]
 
       vend_hash = zlib.crc32((shrt_desc + full_desc).encode("utf-8"))
-      fina_hash = zlib.crc32((acntno + instut + acntnm).encode("utf-8"))
+      #fina_hash = zlib.crc32((acntno + instut + acntnm).encode("utf-8"))
 
       #------------------------------------------------------------------
       #  Adding to vendors
@@ -286,6 +290,7 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
         print(f"+++ {rdx} from spreadsheet is {vdx} new vendor.")
         print(f"    {len(shrt_desc)} : {shrt_desc}")
         print(f"    {len(full_desc)} : {full_desc}")
+
 
         goog_businfo = gg.goog_get_business_address(shrt_desc)
         has_businfo  = True if len(goog_businfo) > 0 else False
@@ -301,7 +306,7 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
           if(taddr_hash not in existing_venaddr):
             existing_venaddr.add(taddr_hash)
             vaddr_hash = taddr_hash
-            venaddr_addrows_list.append({k: v for k,v in zip(
+            adding_venaddr.append({k: v for k,v in zip(
                            [
                             "id",
                             "business_name",
@@ -322,14 +327,12 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
                             goog_businfo.get("country"),
                             ""
                            ])})
-            #venaddr_addrows_list.append({k: v for k,v in zip(vendaddr_cols,vendaddr_vals)})
-          #
           else: vaddr_hash = taddr_hash
 
         else:
           print(f"NO ADDRESS FOR {shrt_desc}")
 
-        vendors_addrows_list.append({k: v for k,v in zip(
+        adding_vendors.append({k: v for k,v in zip(
                                 [
                                   "id",
                                   "type",
@@ -348,9 +351,9 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
                                   "",
                                   vaddr_hash
                                 ])})
-        #vendors_addrows_list.append({k: v for k,v in zip(vendor_cols,vendor_vals)})
+        #adding_vendors.append({k: v for k,v in zip(vendor_cols,vendor_vals)})
 
-        bAddToDb = True if(0 == (len(vendors_addrows_list) % DB_ADD_TEMPO)) else False
+        bAddToDb = True if(0 == (len(adding_vendors) % DB_ADD_TEMPO)) else False
         if (True == bAddToDb): add_vend_db()
 
       else:
@@ -361,96 +364,46 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
       #------------------------------------------------------------------
       #    Adding the financials information...
       #------------------------------------------------------------------
-      if(fina_hash not in existing_fininst):
-        existing_fininst.add(fina_hash)
-        fdx = fdx + 1
-        faddr_hash = sdg.DB_EMPTYADDR_HASH
-        print(f"+++ {fdx} new financial to add.")
-        print(f"    {len(instut)} : {instut}")
-        print(f"    {len(acntno)} : {acntno}")
-        print(f"    {len(acntnm)} : {acntnm}")
-        goog_businfo = gg.goog_get_business_address(instut)
-        has_businfo  = True if len(goog_businfo) > 0 else False
-        print(f"{instut} got business info of {len(goog_businfo)}")
 
-        if has_businfo:
-          taddr_hash = zlib.crc32(
-                      (goog_businfo.get("street")  +
-                       goog_businfo.get("city")    +
-                       goog_businfo.get("state")   +
-                       str(goog_businfo.get("zipcode")) +
-                       goog_businfo.get("country")
-                      ).encode("utf-8"))
+      #fina_hash = zlib.crc32((acntno + instut + acntnm).encode("utf-8"))
+      #parse_func = desc_parse.use_parse_func(shrt_desc)
 
-          #IN existing financial address  
-          if (taddr_hash in existing_finaddr): 
-            faddr_hash = taddr_hash #Remember to set faddr to the existing hash...
-          #NOT in existing financial address  
-          else:
-            existing_finaddr.add(taddr_hash)
-            faddr_hash = taddr_hash
-            finaddr_addrows_list.append({k: v for k,v in zip(
-                                          [
-                                            "id",
-                                            "location_name",
-                                            "address",
-                                            "city",
-                                            "state",
-                                            "zipcode",
-                                            "country",
-                                            "phoneno"
-                                          ],
-                                          [
-                                            faddr_hash,
-                                            goog_businfo.get("busname"),
-                                            goog_businfo.get("street"),
-                                            goog_businfo.get("city"),
-                                            goog_businfo.get("state"),
-                                            goog_businfo.get("zipcode"),
-                                            goog_businfo.get("country"),
-                                            ""
-                                          ])})
-            #finaddr_addrows_list.append({k: v for k,v in zip(finaddr_cols,finaddr_vals)})
+      parsed_desc,parsed_dict = desc_parse.use_parse_func(shrt_desc)(shrt_desc)
+      parsed_ftxt = parsed_dict.get("ftxt","") # if "parse_desc_w_des_id" == parse_func.__name__  else ""
+      sdf.build_finance_lists(
+             instut, 
+             acntno,  
+             acntnm, 
+             "BANK" if ("BANKS" == spreadsheet_ky) else "CCARD",
+             adding_fininst, existing_fininst,
+             adding_finaddr, existing_finaddr
+        )
 
+      #Check if the financial is digital
+      digitalnm = \
+        parsed_desc if (desc_parse.is_digital(parsed_desc)) else \
+        parsed_ftxt if (desc_parse.is_digital(parsed_ftxt)) else ""
 
-        date_str = datetime.now().strftime("%m-%d-%Y")
-        type_str = "BANK" if ("BANKS" == spreadsheet_ky) else "CCARD"
-
-        fininst_addrows_list.append({k: v for k,v in zip(
-                                          [
-                                            "id",             #fininst_addrow[col] = fina_hash
-                                            "type",           #fininst_addrow[col] = type_str
-                                            "institution",    #fininst_addrow[col] = instut
-                                            "accnumb_abrv",   #fininst_addrow[col] = acntno 
-                                            "account_desc",   #fininst_addrow[col] = acntnm 
-                                            "routing_numb",   #fininst_addrow[col] = acntnm 
-                                            "account_numb",   #fininst_addrow[col] = acntnm 
-                                            "balance",        #fininst_addrow[col] = 0.00
-                                            "interest_rate",  #fininst_addrow[col] = 0.00
-                                            "expiration_date",#fininst_addrow[col] = date_str 
-                                            "addr_id"         #fininst_addrow[col] = faddr_hash
-                                          ],
-                                          [
-                                            fina_hash,
-                                            type_str,
-                                            instut,
-                                            acntno,
-                                            acntnm,
-                                            "",
-                                            "",
-                                            0.00,
-                                            0.00,
-                                            date_str,
-                                            faddr_hash
-                                          ])})
-        #fininst_addrows_list.append({k: v for k,v in zip(finst_cols,finst_vals)})
+      if(desc_parse.is_digital(digitalnm)):
+          print(f"!!! DIGITAL : {shrt_desc}")
+          print(f"!!! DIGNAME : {digitalnm}")
+          sdf.build_finance_lists(
+             digitalnm, 
+             digitalnm, 
+             digitalnm, 
+             "DIGITAL",
+             adding_fininst, existing_fininst,
+             adding_finaddr, existing_finaddr
+          )
 
      #---End of for loop 
      #================================================================
 
      #If there are last remaining left over to add...
-     if(len(vendors_addrows_list ) > 0): add_vend_db()
-     if(len(fininst_addrows_list ) > 0): add_fina_db()
+     #print(f"Existing venaddr : {existing_venaddr}")
+     print(f"Existing finaddr :\n{adding_finaddr}")
+     if(len(adding_vendors) > 0): add_vend_db()
+     if(len(adding_fininst) > 0): add_fina_db()
      #else:
      # print(f"\nNo new vendors. Nothing to insert into the database.\n")
 

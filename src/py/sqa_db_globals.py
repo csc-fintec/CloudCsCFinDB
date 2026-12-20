@@ -15,11 +15,10 @@ PG_DRIVER = "postgresql+psycopg"
 PG_USER   = "legba"
 PG_HOST   = "localhost"
 PG_PORT   = "5432"
-PG_DBNAME = "cscfindbx"
+PG_DBNAME = "cscfindby"
 
 #SqlAlchemy connection url. Initialized in sqa_init
 PG_SQA_URL = None
-
 
 #Database constants
 DB_EMPTYADDR_HASH  =  zlib.crc32(
@@ -66,7 +65,7 @@ def sqa_init():
                   password=pgdb_passwd,
                   host=PG_HOST,
                   port=int(PG_PORT),
-                  database="cscfindbx"
+                  database=PG_DBNAME
       )
       print("Initialized SqlAlchemy URL connection.")
   else:    

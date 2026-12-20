@@ -26,6 +26,13 @@ chkcard_tests = [
   "Checkcard, 1223 Go! Calendars,games,boo, San Jose, CA x0033x2255"
 ]
 
+
+bad_chkcard_tests = [
+  "Checkcard, 1109 Donut Basket, x-x3314, CA x6363x2160",
+  "Checkcard, 1009 Safeway #1879, Milpitas, CA x6862x9192",
+  "Checkcard, 1223 Go! Calendars,games,boo, San Jose, CA x0033x2255"
+]
+
 #short descrition with state tests
 swsg_tests = [
 "Kindle+*qb35i6dh3 x-x-3080 WA",

@@ -74,7 +74,7 @@ ckg           = ckg_chkcard  + pp.Literal(",").suppress() + \
     that starts with "Checkcard,"
  --------------------------------------------------------------------------------
 """
-def parse_desc_w_checkcard(sdesc_chkcard : str = "Googleplex Mountain View"):
+def parse_desc_w_checkcard(sdesc_chkcard : str = "Checkcard, 1004 Barnes & Noble #1944, San Jose, CA x4632x6061"):
   """ Parse a short description that starts with "Checkcard," to 
       extract the business name, city, state, and zip code. 
       
@@ -84,13 +84,13 @@ def parse_desc_w_checkcard(sdesc_chkcard : str = "Googleplex Mountain View"):
 
     Returns:
         If Failure  : tuple (sdesc_chkcard,An empty dictionary}
-        If Success  : tuple (parsed_business_name, A dictionary containing the following keys
+        If Success  : tuple ("Barnes & Noble", A dictionary containing the following keys
                       {
-                        "state"  : ...
-                        "busnum" : ...
-                        "bustxt" : ...
-                        "buszip" : ...
-            city_irl or city_vrt : ...
+                        "state"    : "CA",
+                        "busnum"   : "1004",
+                        "bustxt"   : "Barnes & Noble",
+                        "buszip"   : "x4632x6061",
+            city_vrt or "city_irl" : "San Jose"
                       }
             city_irl is used if city is real city name like San Jose
             city_vrt is used if city name is form x123x456
@@ -119,7 +119,56 @@ def parse_desc_w_checkcard(sdesc_chkcard : str = "Googleplex Mountain View"):
                         city_key : bquery_dict.get(city_key,"")
                        }
   except Exception as e:
-    print(f"Could not parse checkcard shrt_desc. Use as is.")
+    pass
+    #print(f"Could not parse checkcard:\n{sdesc_chkcard}\nUse as is.")
+    
+  #Possibly because of wrong number of commas.Try splitting the string up...
+  fscomma  = sdesc_chkcard.find(",") #Last comma
+  #print(f"fscomma {fscomma}")
+  if(fscomma < 0): return sdesc_chkcard,{} 
+  lscomma  = sdesc_chkcard.rfind(",") #Last comma
+  #print(f"lscomma {lscomma}")
+  if(lscomma < 0): return sdesc_chkcard,{} 
+  slcomma  = sdesc_chkcard.rfind(",",0,lscomma) #Second to last
+  #print(f"slcomma {slcomma}")
+  if(slcomma < 0): return sdesc_chkcard,{} 
+  
+  beg_desc = sdesc_chkcard[0:fscomma].strip()
+  mid_desc = sdesc_chkcard[(fscomma + 1):slcomma].strip()
+  end_desc = sdesc_chkcard[(slcomma + 1):].strip()
+
+  #print(f"beg_desc {beg_desc}")
+  #print(f"mid_desc {mid_desc}")
+  #print(f"end_desc {end_desc}")
+
+  try:
+    parsed_cty_sta =  (ckg_city + ckg_state_zip).parse_string(end_desc).as_dict()
+    #parsed_busidnm =  ckg_business.parse_string(mid_desc).as_dict()
+
+    bus_wd  = pp.Word(pp.alphanums + " -'#*.@&|!*,")
+    bus_nm  = pp.Combine(pp.OneOrMore(bus_wd),join_string=" ",adjacent=False)
+    parsed_busidnm =  (pp.Word(pp.nums,min=1)("bus_id_no") + bus_nm("bus_textnm")).parse_string(mid_desc).as_dict()
+
+    #print(f"parsed_busidnm {parsed_busidnm}")
+    #print(f"parsed_cty_sta {parsed_cty_sta}")
+    city_key   = "city_vrt" if "city_irl" not in parsed_cty_sta else "city_irl"
+    bquery_txt = parsed_busidnm.get("bus_textnm","").strip()
+    #print(f"bquery_txt {bquery_txt}")
+    if "city_irl" in parsed_cty_sta:
+      bquery_txt+=f", {parsed_cty_sta.get(city_key,"")}"
+      bquery_txt+=f", {parsed_cty_sta.get("state","")}"
+
+    return bquery_txt,{
+                       "state"   : parsed_cty_sta.get("state",""),
+                       "busnum"  : parsed_busidnm.get("bus_id_no",""),
+                       "bustxt"  : parsed_busidnm.get("bus_textnm",""),
+                       "buszip"  : parsed_cty_sta.get("bus_zipcode",""),
+                        city_key : parsed_cty_sta.get(city_key,"")
+                       }
+
+  except Exception as e:
+    print(f"Error : {e}")
+    print(f"Could not parse checkcard:\n{sdesc_chkcard}\nUse as is.")
 
   #Use the original 
   return sdesc_chkcard,{} 
@@ -193,12 +242,13 @@ def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"
         If Failure  : tuple (sdesc_w_desc,An empty dictionary}
         If Success  : tuple (parsed_business_name, A dictionary containing the following keys
                       {
-                        "state"  : ...
-                        "bustxt" : ...
-            city_irl or city_vrt : ...
+                        "state"    : "CO",
+                        "bustxt"   : "Gr Cnyn Activities Dep",
+            city_irl or "city_vrt" : "x2757"
                       }
             city_irl is used if city is real city name like "San Jose" or "Oakland"
             city_vrt is used if city name is form x123x456
+            city_web is used if city name is "anything.com"
     Raises:
         Nothing
   """
@@ -243,7 +293,6 @@ def parse_desc_w_state(sdesc_w_state : str = "Gr Cnyn Activities Dep, x2757, CO"
 
   #Try parsing left to right
   try:
-
     sdesc_parsed = swsg.parse_string(sdesc_to_parse).as_dict()
     #Switch back the transformed 
     if (0 < len(transformed)) and \
@@ -347,9 +396,9 @@ def parse_desc_purchase_w_state(sdesc_w_state : str = "El Puerto, 05/23 #x2508 P
         If Failure  : tuple (sdesc_w_desc,An empty dictionary}
         If Success  : tuple (parsed_business_name, A dictionary containing the following keys
                       {
-                        "bustxt" : ...
-                        "state"  : ...
-                         city_irl: ...
+                        "bustxt"   : "El Puerto"
+                        "state"    : "CA"
+                        "city_irl" : "Fremont"
                       }
             city_irl is used if city is real city name like "San Jose" or "Oakland"
     Raises:
@@ -473,7 +522,8 @@ def parse_desc_w_des_id(
                       }
 """
  --------------------------------------------------------------------------------
-    A function to determine to use the parse_desc_w_state function based on the short description
+    A function to determine to use the parse_desc_w_state function based on 
+    the short description.
  --------------------------------------------------------------------------------
 """
 def is_desc_w_des_id(sdesc_raw : str = "Subscription, Des:magazine, Id:co4dj7b, Indn:CSC, CO ID:x2694 Web"):
@@ -501,8 +551,9 @@ def use_parse_func(sdesc_raw : str = "Gr Cnyn Activities Dep, x2757, CO"):
   elif is_desc_w_state(sdesc_raw): return parse_desc_w_state
   elif is_desc_w_des_id(sdesc_raw): return parse_desc_w_des_id
   else: return parse_default
-"""
 
+
+"""
  --------------------------------------------------------------------------------
     A function to determine whether the given string fits into the class of 
     digital financial instruments e.g. Paypal or Venmo
@@ -518,23 +569,21 @@ def is_digital(sdesc_raw : str = "Venmo"):
    Main function  
   -------------------------------------------------------------------------
 """
-
 if __name__ == "__main__":
 
-  tests_to_run = ptests.purchase_w_state_tests
+  tests_to_run = ptests.bad_chkcard_tests
 
   num_tests = len(tests_to_run)
 
   print(f"\n-----------------------------------------------------------------")
   print(f"Number of tests {num_tests}\n")
   for tdx,stest in enumerate(tests_to_run):
+    #res = "PASS" if (is_desc_purchase_w_state(stest)) else "FAIL"
     #matches = pug.search_string(stest)
     #parsed_dict = pug.parse_string(stest).as_dict()
     #print(f"matches : {len(matches)}\t{stest}\n{matches}\n")
-    #print(stest)
-    #parsed_desc,parsed_dict = parse_desc_w_des_id(stest)
-    #print(f"parse       : {stest}")
-    #print(f"parsed_dict : {parsed_dict}\n")
-
-    res = "PASS" if (is_desc_purchase_w_state(stest)) else "FAIL"
-    print(f"{res}\t{stest}")
+    parsed_desc,parsed_dict = use_parse_func(stest)(stest)
+    print(stest)
+    print(f"parsed_desc : {parsed_desc}")
+    print(f"parsed_dict : {parsed_dict}\n")
+    #print(f"{res}\t{stest}")

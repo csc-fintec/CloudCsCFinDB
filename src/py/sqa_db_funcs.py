@@ -69,7 +69,7 @@ def execute_sql_script(sql_fname):
 
   #Create a database engine using SQLAlchemy
   print(f"Creating database engine {sdg.PG_SQA_URL}...")
-  sqa_engine = create_engine(sdg.G_SQA_URL)
+  sqa_engine = create_engine(sdg.PG_SQA_URL)
   print(f"Created database engine")
 
   #open the SQL script file and read its contents  
@@ -105,17 +105,25 @@ def execute_sql_script(sql_fname):
   Build the financial information lists
  ------------------------------------------------------------------------
 """
-def build_digi_finance_lists(
-             diginame: str, 
-             new_finance: list,exs_finance: set[int],
-             new_address: list,exs_address: set[int]):
+def build_finance_lists(
+             sps_instut: str, 
+             sps_acntno: str, 
+             sps_acntnm: str, 
+             fina_type:  str, # CCARD | BANK | DIGITAL ....
+             new_finance: list[str,any],exs_finance: set[int],
+             new_finaddr: list[str,any],exs_finaddr: set[int]):
+
   """ Add to the financial information 
 
     Args:
-        new_finance : a list of the new finacials to add to
-        exs_finance : a list of the existing finacials ids
-        new_address : a list of the new finacials addresses to add to
-        exs_address : a list of the existing finacials ids to add to
+        sps_acntno: The account no from the spreadsheet
+        sps_instut: The institution from the spreadsheet
+        sps_acntnm: The account name from the spreadsheet
+        fina_type:  CCARD | BANK | DIGITAL ....
+        new_finance : A list of the new finacials to add to
+        exs_finance : A list of the existing finacials ids
+        new_finaddr : A list of the new finacials addresses to add to
+        exs_finaddr : A list of the existing finacials ids to add to
 
 
     Returns:
@@ -125,42 +133,43 @@ def build_digi_finance_lists(
         Nothing
   """
 
-  print(f"Building digital fiancial info for {diginame}...")
-  print(f"---Existing financial instruments: {len(exs_finance)}")
-  print(f"---Existing financial addresses:   {len(exs_address)}")
-
+  print(f"Building fiancial info for :\nsps_acntno : {sps_acntno}\nsps_instut : {sps_instut}\nsps_acntnm : {sps_acntnm}")
+  print(f"of financial type : {fina_type}...")
+  print(f"---Before financial instruments: {len(new_finance)}")
+  print(f"---Before financial addresses:   {len(new_finaddr)}")
+  fina_hash = zlib.crc32((sps_acntno + sps_instut + sps_acntnm).encode("utf-8"))
+  #fina_hash = zlib.crc32((diginame + diginame + diginame).encode("utf-8"))
 
   #------------------------------------------------------------------
   #    Adding the financials information...
   #------------------------------------------------------------------
-  fina_hash = zlib.crc32((diginame + diginame + diginame).encode("utf-8"))
   if(fina_hash in exs_finance):
-    print(f"|** Existing Digital\n") 
+    print(f"|** Existing Financial\n") 
     return
   else:
-    print(f"|++ Add new  Digital\n") 
+    print(f"|++ Add new  Financial\n") 
     exs_finance.add(fina_hash)
     faddr_hash = sdg.DB_EMPTYADDR_HASH
-    goog_businfo = gg.goog_get_business_address(diginame)
-    has_businfo  = True if len(goog_businfo) > 0 else False
-    print(f"Financial Address: {goog_businfo}")
+    fina_goog_businfo = gg.goog_get_business_address(sps_instut)
+    has_businfo  = True if len(fina_goog_businfo) > 0 else False
+    print(f"Financial Address: {fina_goog_businfo}")
     if has_businfo:
       taddr_hash = zlib.crc32(
-                      (goog_businfo.get("street")  +
-                       goog_businfo.get("city")    +
-                       goog_businfo.get("state")   +
-                       str(goog_businfo.get("zipcode")) +
-                       goog_businfo.get("country")
+                      (fina_goog_businfo.get("street")  +
+                       fina_goog_businfo.get("city")    +
+                       fina_goog_businfo.get("state")   +
+                       str(fina_goog_businfo.get("zipcode")) +
+                       fina_goog_businfo.get("country")
                       ).encode("utf-8"))
 
        #IN existing financial address  
-      if (taddr_hash in exs_address): 
+      if (taddr_hash in exs_finaddr): 
           faddr_hash = taddr_hash #Remember to set faddr to the existing addr hash...
       #NOT in existing financial address  
       else:
-        exs_address.add(taddr_hash)
+        exs_finaddr.add(taddr_hash)
         faddr_hash = taddr_hash
-        new_address.append({k: v for k,v in zip(
+        new_finaddr.append({k: v for k,v in zip(
                                           [
                                             "id",
                                             "location_name",
@@ -173,20 +182,20 @@ def build_digi_finance_lists(
                                           ],
                                           [
                                             faddr_hash,
-                                            goog_businfo.get("busname"),
-                                            goog_businfo.get("street"),
-                                            goog_businfo.get("city"),
-                                            goog_businfo.get("state"),
-                                            goog_businfo.get("zipcode"),
-                                            goog_businfo.get("country"),
+                                            fina_goog_businfo.get("busname"),
+                                            fina_goog_businfo.get("street"),
+                                            fina_goog_businfo.get("city"),
+                                            fina_goog_businfo.get("state"),
+                                            fina_goog_businfo.get("zipcode"),
+                                            fina_goog_businfo.get("country"),
                                             ""
                                           ])})
 
 
-        date_str = datetime.now().strftime("%m-%d-%Y")
-        type_str = "DIGITAL"
+    date_str = datetime.now().strftime("%m-%d-%Y")
+    #    date_str = datetime.now().strftime("%m-%d-%Y")
 
-        new_finance.append({k: v for k,v in zip(
+    new_finance.append({k: v for k,v in zip(
                                           [
                                             "id",             #fininst_addrow[col] = fina_hash
                                             "type",           #fininst_addrow[col] = type_str
@@ -202,10 +211,10 @@ def build_digi_finance_lists(
                                           ],
                                           [
                                             fina_hash,
-                                            type_str,
-                                            diginame,
-                                            diginame,
-                                            diginame,
+                                            fina_type,
+                                            sps_instut,
+                                            sps_acntno,
+                                            sps_acntnm,
                                             "",
                                             "",
                                             0.00,
@@ -214,6 +223,9 @@ def build_digi_finance_lists(
                                             faddr_hash
                                           ])})
 
+
+  print(f"---After financial instruments: {len(new_finance)}")
+  print(f"---After financial addresses:   {len(new_finaddr)}")
 
 """
  ------------------------------------------------------------------------
@@ -398,8 +410,11 @@ def fix_vendor_addresses(table_name = "vendors"):
        if(desc_parse.is_digital(diginm)):
           print(f"!!! DIGITAL : {sdesc}")
           print(f"!!! DIGNAME : {diginm}")
-          build_digi_finance_lists(
+          build_finance_lists(
              diginm, 
+             diginm, 
+             diginm, 
+             "DIGITAL",
              added_fininst, existing_fininst,
              added_finaddr, existing_finaddr
           )
@@ -416,8 +431,6 @@ def fix_vendor_addresses(table_name = "vendors"):
   print(f"Num fixed_venaddr : {len(added_venaddr)}")
   print(f"Num added_finacials : {len(added_fininst)}")
   print(f"Num added_finaddres : {len(added_finaddr)}")
-  #:w
-  # if(1): sys.exit()
 
   print(f"Adding {len(added_finaddr)} to finacial_addresses table...")
   if(0 < len(added_finaddr)):

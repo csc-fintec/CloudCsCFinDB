@@ -1,8 +1,11 @@
 #Files for git to ignore
+src/py/coid_tests.py
 src/py/py.google
 src/py/py.main
+src/py/saved_code
 src/py/out
 src/py/out.*
+src/py/.out.*
 src/py/py.xrmdups
 src/py/run_install_google.sh
 src/py/run_pip_inst_googles.sh

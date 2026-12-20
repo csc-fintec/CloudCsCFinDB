@@ -1,6 +1,6 @@
 -- SQL dump generated using DBML (dbml.dbdiagram.io)
 -- Database: PostgreSQL
--- Generated at: 2026-11-30T21:47:19.575Z
+-- Generated at: 2026-12-19T05:41:28.790Z
 
 CREATE TYPE "TransactTypes" AS ENUM (
   'REFUND',
@@ -10,6 +10,7 @@ CREATE TYPE "TransactTypes" AS ENUM (
   'PAYMENT',
   'INTEREST',
   'TRANSFER',
+  'ATMDRAW',
   'UNKNOWN'
 );
 
