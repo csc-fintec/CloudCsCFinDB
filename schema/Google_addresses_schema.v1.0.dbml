@@ -1,0 +1,28 @@
+Project Google_addresses_schema {
+    database_type: 'PostgresSQL'
+    Note: 'This is my database schema for modeling addresses obtained from Google'
+}
+
+
+TablePartial address_base {
+    address  varchar(255)
+    city     varchar(255)
+    state    varchar(2) 
+    zipcode  varchar(5)
+    country  varchar(20)
+    phoneno  varchar(20)
+}
+
+
+Table Financial_addresses {
+    id bigint [pk,unique,not null]
+    location_name varchar(100) [null]
+    ~address_base
+}
+
+//---------------------------------------------------------
+Table Vendor_addresses {
+    id bigint [pk,unique,not null]
+    business_name varchar(100) [null]
+    ~address_base
+}
