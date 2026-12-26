@@ -50,7 +50,7 @@ import sqa_db_globals as sdg
    Read and execute an sql script file on the database.
 ------------------------------------------------------------------------
 """
-def execute_sql_script(sql_fname):
+def execute_sql_script(sql_fname : str):
   """Execute a file sql commands on the database 
 
     Args:
@@ -102,6 +102,111 @@ def execute_sql_script(sql_fname):
 
 """
  ------------------------------------------------------------------------
+  Build the vendor information lists
+ ------------------------------------------------------------------------
+"""
+def build_vendor_lists(
+             sps_shrt_desc: str,
+             sps_full_desc: str,
+             new_vendors: list[dict[str,any]],exs_vendors: set[int],
+             new_venaddr: list[dict[str,any]],exs_venaddr: set[int]):
+
+  """ Add to the vendors information 
+
+    Args:
+        sps_shrt_desc: The short description from the spreadsheet
+        sps_full_desc: The full descrption from the spreadsheet
+        new_vendors  : A list of the new vendors to add to
+        exs_vendors  : A list of the existing vendors ids
+        new_venaddr  : A list of the new vendors addresses to add to
+        exs_venaddr  : A list of the existing vendor ids to add to
+
+    Returns:
+        True if success False if failure
+
+    Raises:
+        Nothing
+  """
+
+  vend_hash = zlib.crc32((sps_shrt_desc + sps_full_desc).encode("utf-8"))
+  if(vend_hash not in exs_vendors):
+    exs_vendors.add(vend_hash)
+    vdx = vdx + 1
+    vaddr_hash = sdg.DB_EMPTYADDR_HASH
+    print(f"+++ NEW VENDOR.")
+    print(f"    {len(sps_shrt_desc)} : {sps_shrt_desc}")
+    print(f"    {len(sps_full_desc)} : {sps_full_desc}")
+
+    goog_businfo = gg.goog_get_business_address(sps_shrt_desc)
+    has_businfo  = True if len(goog_businfo) > 0 else False
+    #print(f"Got business info of {len(goog_businfo)}")
+    if not has_businfo:
+      print(f"NO ADDRESS FOR {sps_shrt_desc}")
+    else:
+      taddr_hash = zlib.crc32(
+                      (goog_businfo.get("street")  +
+                       goog_businfo.get("city")    +
+                       goog_businfo.get("state")   +
+                       str(goog_businfo.get("zipcode")) +
+                       goog_businfo.get("country")).encode("utf-8"))
+
+      if(taddr_hash in exs_venaddr):
+        vaddr_hash = taddr_hash
+      else: 
+        exs_venaddr.add(taddr_hash)
+        vaddr_hash = taddr_hash
+        new_venaddr.append({k: v for k,v in zip(
+                           [
+                            "id",
+                            "business_name",
+                            "address",
+                            "city",
+                            "state",
+                            "zipcode",
+                            "country",
+                            "phoneno"
+                          ],
+                          [
+                            vaddr_hash,
+                            goog_businfo.get("busname"),
+                            goog_businfo.get("street"),
+                            goog_businfo.get("city"),
+                            goog_businfo.get("state"),
+                            goog_businfo.get("zipcode"),
+                            goog_businfo.get("country"),
+                            ""
+                           ])})
+
+    #Addded the vendors
+    new_vendors.append({k: v for k,v in zip(
+                       [
+                         "id",
+                         "type",
+                         "business_name",
+                         "shrt_desc",
+                         "full_desc",
+                         "website",
+                         "addr_id"
+                         ],
+                         [
+                          vend_hash,
+                          "GENERAL",
+                          goog_businfo.get("busname") if has_businfo else "",
+                          sps_shrt_desc,
+                          sps_full_desc,
+                          "",
+                          vaddr_hash
+                          ])})
+
+    #bAddToDb = True if(0 == (len(new_vendors) % DB_ADD_TEMPO)) else False
+    #if (True == bAddToDb): add_vend_db()
+    #else:
+    #      print(f"=== {rdx} from spreadsheet already exists.")
+    #      print(f"    {len(sps_shrt_desc)} : {shrt_desc}")
+    #      print(f"    {len(sps_full_desc)} : {full_desc}")
+
+"""
+ ------------------------------------------------------------------------
   Build the financial information lists
  ------------------------------------------------------------------------
 """
@@ -110,8 +215,8 @@ def build_finance_lists(
              sps_acntno: str, 
              sps_acntnm: str, 
              fina_type:  str, # CCARD | BANK | DIGITAL ....
-             new_finance: list[str,any],exs_finance: set[int],
-             new_finaddr: list[str,any],exs_finaddr: set[int]):
+             new_finance: list[dict[str,any]],exs_finance: set[int],
+             new_finaddr: list[dict[str,any]],exs_finaddr: set[int]):
 
   """ Add to the financial information 
 
@@ -124,7 +229,6 @@ def build_finance_lists(
         exs_finance : A list of the existing finacials ids
         new_finaddr : A list of the new finacials addresses to add to
         exs_finaddr : A list of the existing finacials ids to add to
-
 
     Returns:
         True if success False if failure
@@ -165,6 +269,7 @@ def build_finance_lists(
        #IN existing financial address  
       if (taddr_hash in exs_finaddr): 
           faddr_hash = taddr_hash #Remember to set faddr to the existing addr hash...
+
       #NOT in existing financial address  
       else:
         exs_finaddr.add(taddr_hash)
@@ -191,9 +296,8 @@ def build_finance_lists(
                                             ""
                                           ])})
 
-
+    #Placeholder date..
     date_str = datetime.now().strftime("%m-%d-%Y")
-    #    date_str = datetime.now().strftime("%m-%d-%Y")
 
     new_finance.append({k: v for k,v in zip(
                                           [
@@ -223,7 +327,6 @@ def build_finance_lists(
                                             faddr_hash
                                           ])})
 
-
   print(f"---After financial instruments: {len(new_finance)}")
   print(f"---After financial addresses:   {len(new_finaddr)}")
 
@@ -232,7 +335,7 @@ def build_finance_lists(
   Fix a vendor table addresses within the database
  ------------------------------------------------------------------------
 """
-def fix_vendor_addresses(table_name = "vendors"):
+def fix_vendors(table_name = "vendors"):
   """ Query a table from the database contents
 
     Args:
@@ -244,7 +347,7 @@ def fix_vendor_addresses(table_name = "vendors"):
     Raises:
         Nothing
   """
-  print(f"Begin fix the {table_name} table...")
+  print(f"Begin fixing the {table_name} table...")
 
   if None == sdg.PG_SQA_URL:
     print(f"ERROR: The SqlAclchemy URL is not initialized.")
@@ -427,26 +530,26 @@ def fix_vendor_addresses(table_name = "vendors"):
       # End of processing of row
       #------------------------------------------------------------------      
         
-  print(f"Num fixed_vendors : {len(fixed_vendors)}")
-  print(f"Num fixed_venaddr : {len(added_venaddr)}")
+  print(f"Num fixed_vendors   : {len(fixed_vendors)}")
+  print(f"Num fixed_venaddr   : {len(added_venaddr)}")
   print(f"Num added_finacials : {len(added_fininst)}")
   print(f"Num added_finaddres : {len(added_finaddr)}")
 
-  print(f"Adding {len(added_finaddr)} to finacial_addresses table...")
+  print(f"Adding {len(added_finaddr)} to financial_addresses table...")
   if(0 < len(added_finaddr)):
     insert_finaddr = SQA.insert(finaddr_table)
     with sqa_engine.connect() as sqa_conn:
         sqa_conn.execute(insert_finaddr,added_finaddr) 
         sqa_conn.commit()
-        print(f"Added {len(added_finaddr)} to finacial_addresses table.")
+        print(f"Added {len(added_finaddr)} to financial_addresses table.")
 
-  print(f"Adding {len(added_fininst)} to finacial_instruments table...")
+  print(f"Adding {len(added_fininst)} to financial_instruments table...")
   if(0 < len(added_fininst)):
     insert_fininst = SQA.insert(fininst_table)
     with sqa_engine.connect() as sqa_conn:
         sqa_conn.execute(insert_fininst,added_fininst) 
         sqa_conn.commit()
-        print(f"Added {len(added_fininst)} to finacial_instruments table.")
+        print(f"Added {len(added_fininst)} to financial_instruments table.")
 
   print(f"Adding {len(added_venaddr)} to vendor_addresses table...")
   if(0 < len(added_venaddr)):
@@ -456,16 +559,10 @@ def fix_vendor_addresses(table_name = "vendors"):
         sqa_conn.commit()
         print(f"Added {len(added_venaddr)} to vendor_addresses table.")
 
-  #for fvendor in fixed_vendors: print(fvendor)
   sorted_fxd = sorted(fixed_vendors,key=lambda d: d["id"])
-  #print("------------------------------------------------") 
-  #for fvendor in sorted_fxd: print(fvendor)
-  #print(fixed_vendors)
-  #if(1):sys.exit(0)
 
   print(f"Fixing {len(sorted_fxd)} in vendors table.")
   if(0 < len(fixed_vendors)):
-    #update_vendors = SQA.update(vendors_table)
     with Session(sqa_engine) as sqa_session:
        insert_stmt = pg_insert(vendors_table).values(sorted_fxd)
        upsert_stmt = insert_stmt.on_conflict_do_update(
@@ -475,19 +572,171 @@ def fix_vendor_addresses(table_name = "vendors"):
        sqa_session.execute(upsert_stmt)
        sqa_session.commit()
        print(f"Fixed {len(fixed_vendors)} in vendors table.")
-
        """
         sqa_session.execute(update_vendors,sorted_fxd) 
         #sqa_session.commit()
         print(f"Fixed {len(fixed_vendors)} in vendors table.")
        """
-
   return True
 
-      
-
-#======================================================================
 """
+ ------------------------------------------------------------------------
+  Fix a financial tables within the database
+ ------------------------------------------------------------------------
+"""
+def fix_financials():
+  """ Query a table from the database contents
+
+    Args:
+       table_name: The name of the table to fix
+
+    Returns:
+        True if success False if failure
+
+    Raises:
+        Nothing
+  """
+  print(f"Begin fixing the finacials table...")
+
+  if None == sdg.PG_SQA_URL:
+    print(f"ERROR: The SqlAclchemy URL is not initialized.")
+    return False
+
+  print(f"  Creating database engine {sdg.PG_SQA_URL}...")
+  sqa_engine = create_engine(sdg.PG_SQA_URL)
+  print(f"  Created database engine.\n")
+
+  #Check for existence of the given tablename in database.
+  sqa_inspect = inspect(sqa_engine)
+  db_tables   = sqa_inspect.get_table_names()
+
+  #if(table_name not in db_tables):
+  #  print(f"ERROR: Given table name \"{table_name}\" does not exist in database tables {db_tables}")
+  #  return False
+
+  fininst_table = SQA.Table("financial_instruments",SQA.MetaData(),autoload_with=sqa_engine)
+  finaddr_table = SQA.Table("financial_addresses",  SQA.MetaData(),autoload_with=sqa_engine)
+
+  fininst_hdrs = fininst_table.columns.keys()
+  print(f"Fininst headers:\n{fininst_hdrs}\n")
+  fininst_idxs = {hdr:idx for idx,hdr in enumerate(fininst_hdrs)}
+
+  finaddr_hdrs = finaddr_table.columns.keys()
+  print(f"Finaddr headers:\n{finaddr_hdrs}\n")
+  finaddr_idxs = {hdr:idx for idx,hdr in enumerate(finaddr_hdrs)}
+
+  """
+    "id",
+    "location_name",
+    "address",
+    "city",
+    "state",
+    "zipcode",
+    "country",
+    "phoneno"
+  """
+
+  #1) Find addr_ids that don't match the address info (probably modified manually) 
+  #   and make a list of them
+  faddr_curr_chgd = []
+  no_addr_id      = 0
+  with sqa_engine.connect() as sqa_conn:
+    sqa_stmt = SQA.select(finaddr_table)
+    print(f"Querying the {finaddr_table.name} table...")
+    sqa_rows = sqa_conn.execute(sqa_stmt).fetchall()
+    #num_rows = len(sqa_rows)
+    print(f"Queried {len(sqa_rows)} rows from the {finaddr_table.name} table.")
+    for sqa_row in sqa_rows:
+      taddr_curr = sqa_row[finaddr_idxs["id"]]
+      if("no location_name" == sqa_row[finaddr_idxs["location_name"]].lower()):
+        no_addr_id = taddr_curr
+        continue
+      taddr_hash = zlib.crc32(
+                      (sqa_row[finaddr_idxs["address"]] +
+                       sqa_row[finaddr_idxs["city"]]    +
+                       sqa_row[finaddr_idxs["state"]]   +
+                       sqa_row[finaddr_idxs["zipcode"]] +
+                       sqa_row[finaddr_idxs["country"]]).encode("utf-8"))
+      sign = "==" if (taddr_curr == taddr_hash) else "!="
+      print(f"taddr_curr({taddr_curr}) {sign} taddr_hash({taddr_hash}) : {sqa_row[finaddr_idxs["location_name"]]}")
+      if not (taddr_curr == taddr_hash):
+        faddr_curr_chgd.append((taddr_curr,taddr_hash))
+
+  #2) Now find references to these addr_ids in the financials table and temporarily switch them
+  #   to the NO adress
+  if (0 == no_addr_id):
+      print("ERROR: did not find empty address in finacial_addresses table")
+      return
+  if (0 == len(faddr_curr_chgd)):
+      print("INFO: did not find any bad addresses to correct")
+      return
+    
+  print(f"INFO: Found {len(faddr_curr_chgd)} rows in the {finaddr_table.name} table to correct.")
+  tmpfx_fininst   = []
+  fixed_fininst   = []
+  finst_curr_chgd = []
+  for curr_id,chgd_id in faddr_curr_chgd:
+    with sqa_engine.connect() as sqa_conn:
+        fininst_stmt = SQA.select(fininst_table).where(fininst_table.c.addr_id == curr_id)
+        print(f"Querying the {fininst_table.name} table...")
+        fininst_rows = sqa_conn.execute(fininst_stmt).fetchall()
+        print(f"Found correctable fininst_rows : {len(fininst_rows)}")
+        for fininst_row in fininst_rows: 
+          finst_curr_chgd.append((fininst_row[fininst_idxs["id"]],chgd_id))
+          #Temporarily switch it to the empty row
+          tmpfx_fininst.append({k: v for k,v in zip(
+                  ["id",
+                    "addr_id"
+                  ], 
+                  [fininst_row[fininst_idxs["id"]],
+                   no_addr_id
+                  ])})
+          fixed_fininst.append({k: v for k,v in zip(
+                  ["id",
+                    "addr_id"
+                  ], 
+                  [fininst_row[fininst_idxs["id"]],
+                   chgd_id
+                  ])})
+
+  #3)First update the fininst table to the no addresses.
+  print(f"Have {len(tmpfx_fininst)} rows in table {fininst_table.name} to temporarily change.")
+  if(0 < len(tmpfx_fininst)):
+    with Session(sqa_engine) as sqa_session:
+     insert_stmt = pg_insert(fininst_table).values(tmpfx_fininst)
+     upsert_stmt = insert_stmt.on_conflict_do_update(
+                index_elements=["id"],
+                set_={"addr_id":insert_stmt.excluded.addr_id},
+      )
+     sqa_session.execute(upsert_stmt)
+     sqa_session.commit()
+
+  #4)Now update the finaddr table with the new primary key.
+  for curr_id,chgd_id in faddr_curr_chgd:
+    with Session(sqa_engine) as sqa_session:
+      finaddr_stmt = (update(finaddr_table)
+                       .where(finaddr_table.c.id == curr_id)
+                       .values(id = chgd_id)
+                     ) 
+      sqa_session.execute(finaddr_stmt)
+      sqa_session.commit()
+
+  #5)Now update the fininst table with the new addr_id key.
+  print(f"Have {len(fixed_fininst)} rows in table {fininst_table.name} to change.")
+  if(0 < len(fixed_fininst)):
+   with Session(sqa_engine) as sqa_session:
+     insert_stmt = pg_insert(fininst_table).values(fixed_fininst)
+     upsert_stmt = insert_stmt.on_conflict_do_update(
+                index_elements=["id"],
+                set_={"addr_id":insert_stmt.excluded.addr_id},
+      )
+     sqa_session.execute(upsert_stmt)
+     sqa_session.commit()
+#======================================================================
+print("Done")
+
+"""
+
  ------------------------------------------------------------------------
   Query a table's contents from the database
  ------------------------------------------------------------------------

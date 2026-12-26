@@ -18,7 +18,9 @@ PG_PORT   = "5432"
 PG_DBNAME = "cscfindby"
 
 #SqlAlchemy connection url. Initialized in sqa_init
-PG_SQA_URL = None
+PG_SQA_URL  = None
+PG_SQA_URL1 = None
+
 
 #Database constants
 DB_EMPTYADDR_HASH  =  zlib.crc32(
@@ -47,11 +49,13 @@ DB_EMPTYADDR_LIST = [{
   Initialize the SQLAlchemy URL and database.
 ------------------------------------------------------------------------------
 """
-def sqa_init():
+def sqa_init(use_dbname: str = PG_DBNAME):
+
 
   global PG_SQA_URL
+  global PG_SQA_URL1
 
-  print("Initializing SqlAlchemy URL connection...")
+  print("Initializing SqlAlchemy PostgreSql URL connection...")
   if os.path.exists("./.env"):
     load_dotenv()
     pgdb_passwd = os.getenv("ENV_PGDB_PASSWORD")
@@ -59,15 +63,31 @@ def sqa_init():
     if not pgdb_passwd:
       raise ValueError("The PostGreSQL password found in env. Check .env file")
     else:
-      PG_SQA_URL = URL.create(
+      print(f"Opening link to PostRegSQL database {use_dbname}...")
+
+    if PG_SQA_URL == None: 
+       print(f"Initializing URL PG_SQL_URL")
+       PG_SQA_URL = URL.create(
                   drivername=PG_DRIVER,
                   username=PG_USER,
                   password=pgdb_passwd,
                   host=PG_HOST,
                   port=int(PG_PORT),
-                  database=PG_DBNAME
+                  database=use_dbname
       )
-      print("Initialized SqlAlchemy URL connection.")
+    else: 
+      print(f"Initializing URL PG_SQL_URL1")
+      PG_SQA_URL1 = URL.create(
+                        drivername=PG_DRIVER,
+                        username=PG_USER,
+                        password=pgdb_passwd,
+                        host=PG_HOST,
+                        port=int(PG_PORT),
+                        database=use_dbname
+            )
+
+    print(f"Opened link to PostRegSQL database {use_dbname}.")
+    print("Initialized SqlAlchemy URL connection.\n")
   else:    
       raise ValueError("Missing .env for SqlAlchemy connection credentials")
 

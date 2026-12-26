@@ -1,0 +1,84 @@
+Project Googled_information_schema {
+    database_type: 'PostgresSQL'
+    Note: 'This is my database schema for modeling information obtained from Google'
+}
+
+enum FinancialTypes { //The type financial instiutions that provided the funds
+  BANK
+  CCARD
+  BROKER
+  DIGITAL //e.g. Paypal,Zelle or Venmo
+  UNKNOWN
+}
+
+enum VendorTypes { //The type of the vendor
+  GENERAL
+  MERCHANT
+  INSURANCE
+  GOVERNMENT
+}
+
+TablePartial address_base {
+    address  varchar(255)
+    city     varchar(255)
+    state    varchar(2) 
+    zipcode  varchar(5)
+    country  varchar(20)
+    phoneno  varchar(20)
+}
+
+Table Financial_addresses {
+    id bigint [pk,unique,not null]
+    location_name varchar(100) [null]
+    ~address_base
+}
+
+//---------------------------------------------------------
+Table Vendor_addresses {
+    id bigint [pk,unique,not null]
+    business_name varchar(100) [null]
+    ~address_base
+}
+
+
+//Financial instruments are the different ways 
+//that money can be used to pay for things.
+Table Financials {
+    id bigint [pk, unique, not null]
+
+    type FinancialTypes
+
+    //name         varchar(100)
+    institution  varchar(100) [null]
+    accnumb_abrv varchar(20)  [null]
+    account_desc varchar(100) [null]
+
+    routing_numb varchar(20) [null]  //If this is a bank account
+    account_numb varchar(20) [null]
+
+    balance         numeric(5,4) [null]
+    interest_rate   numeric(5,4) [null] //Only if this is a credit card
+    expiration_date date         [null] ///Only if this is a credit card 
+
+    addr_id bigint [not null,ref: > Financial_addresses.id] 
+}
+
+Table Vendors {
+    id bigint [pk, unique, not null]
+
+    type VendorTypes //The classification of the vendor,
+
+    //The name of the business that is associated with this vendor.
+    //This is not the same as the name of the vendor itself. 
+    //For example, the vendor might be "Amazon" but the business name might be "Amazon.com, Inc."
+    business_name varchar(100) [null]
+
+    //These are what the headers of the tiller spreadsheet are called.
+    //They are not the same as the column names in the vendors table
+    shrt_desc varchar(255) [null]
+    full_desc varchar(512) [null]
+
+    website varchar(255)   [null]
+
+    addr_id bigint [not null,ref: > Vendor_addresses.id] //The providor of the service involved in the transaction 
+}
