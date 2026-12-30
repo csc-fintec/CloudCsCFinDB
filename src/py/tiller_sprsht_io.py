@@ -247,11 +247,11 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
      num_rows,num_cols = np.array(spsht_data_rows).shape
      print(f"rows:{num_rows} X cols:{num_cols}. Relevant content the tiller spreadsheet.\n")
 
-     shrt_desc_idx = TILLER_TRSC_HDR_IDXS["Description"]
-     full_desc_idx = TILLER_TRSC_HDR_IDXS["Full Description"]
-     acntnm_idx    = TILLER_TRSC_HDR_IDXS["Account"]
-     acntno_idx    = TILLER_TRSC_HDR_IDXS["Account #"]  #Not actual account number. An abriavation e.g. X1245
-     instut_idx    = TILLER_TRSC_HDR_IDXS["Institution"]
+     idx_shrt_desc = TILLER_TRSC_HDR_IDXS["Description"]
+     idx_full_desc = TILLER_TRSC_HDR_IDXS["Full Description"]
+     idx_acntnm    = TILLER_TRSC_HDR_IDXS["Account"]
+     idx_acntno    = TILLER_TRSC_HDR_IDXS["Account #"]  #Not actual account number. An abriavation e.g. X1245
+     idx_instut    = TILLER_TRSC_HDR_IDXS["Institution"]
 
      adding_vendors = []
      adding_venaddr = []
@@ -271,112 +271,44 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
      #------------------------------------------------------------------
      for rdx,spsht_row in enumerate(spsht_data_rows):
       
-      shrt_desc = spsht_row[shrt_desc_idx]
-      full_desc = spsht_row[full_desc_idx]
-      instut    = spsht_row[instut_idx]
-      acntno    = spsht_row[acntno_idx]
-      acntnm    = spsht_row[acntnm_idx]
+      shrt_desc = spsht_row[idx_shrt_desc]
+      full_desc = spsht_row[idx_full_desc]
+      instut    = spsht_row[idx_instut]
+      acntno    = spsht_row[idx_acntno]
+      acntnm    = spsht_row[idx_acntnm]
 
-      vend_hash = zlib.crc32((shrt_desc + full_desc).encode("utf-8"))
-      #fina_hash = zlib.crc32((acntno + instut + acntnm).encode("utf-8"))
-
+      parsed_desc,parsed_dict = desc_parse.use_parse_func(shrt_desc)(shrt_desc)
+      parsed_ftxt = parsed_dict.get("ftxt","") # if "parse_desc_w_des_id" == parse_func.__name__  else ""
       #------------------------------------------------------------------
       #  Adding to vendors
       #------------------------------------------------------------------
-      if(vend_hash not in existing_vendors):
-        existing_vendors.add(vend_hash)
-        vdx = vdx + 1
-        vaddr_hash = sdg.DB_EMPTYADDR_HASH
-        print(f"+++ {rdx} from spreadsheet is {vdx} new vendor.")
-        print(f"    {len(shrt_desc)} : {shrt_desc}")
-        print(f"    {len(full_desc)} : {full_desc}")
+      sdf.add_to_vendor_lists(
+             shrt_desc,
+             full_desc,
+             adding_vendors, existing_vendors,
+             adding_venaddr, existing_venaddr
+      )
 
-        goog_businfo = gg.goog_get_business_address(shrt_desc)
-        has_businfo  = True if len(goog_businfo) > 0 else False
-        #print(f"Got business info of {len(goog_businfo)}")
-        if has_businfo:
-          taddr_hash = zlib.crc32(
-                      (goog_businfo.get("street")  +
-                       goog_businfo.get("city")    +
-                       goog_businfo.get("state")   +
-                       str(goog_businfo.get("zipcode")) +
-                       goog_businfo.get("country")).encode("utf-8"))
+      bAddToDb = True if(0 == (len(adding_vendors) % DB_ADD_TEMPO)) else False
+      if (True == bAddToDb): add_vend_db()
 
-          if(taddr_hash not in existing_venaddr):
-            existing_venaddr.add(taddr_hash)
-            vaddr_hash = taddr_hash
-            adding_venaddr.append({k: v for k,v in zip(
-                           [
-                            "id",
-                            "business_name",
-                            "address",
-                            "city",
-                            "state",
-                            "zipcode",
-                            "country",
-                            "phoneno"
-                          ],
-                          [
-                            vaddr_hash,
-                            goog_businfo.get("busname"),
-                            goog_businfo.get("street"),
-                            goog_businfo.get("city"),
-                            goog_businfo.get("state"),
-                            goog_businfo.get("zipcode"),
-                            goog_businfo.get("country"),
-                            ""
-                           ])})
-          else: vaddr_hash = taddr_hash
-
-        else:
-          print(f"NO ADDRESS FOR {shrt_desc}")
-
-        adding_vendors.append({k: v for k,v in zip(
-                                [
-                                  "id",
-                                  "type",
-                                  "business_name",
-                                  "shrt_desc",
-                                  "full_desc",
-                                  "website",
-                                  "addr_id"
-                                ],
-                                [
-                                  vend_hash,
-                                  "GENERAL",
-                                  goog_businfo.get("busname") if has_businfo else "",
-                                  shrt_desc,
-                                  full_desc,
-                                  "",
-                                  vaddr_hash
-                                ])})
-        #adding_vendors.append({k: v for k,v in zip(vendor_cols,vendor_vals)})
-
-        bAddToDb = True if(0 == (len(adding_vendors) % DB_ADD_TEMPO)) else False
-        if (True == bAddToDb): add_vend_db()
-
-      else:
-          print(f"=== {rdx} from spreadsheet already exists.")
-          print(f"    {len(shrt_desc)} : {shrt_desc}")
-          print(f"    {len(full_desc)} : {full_desc}")
+     #else:
+     #  print(f"=== {rdx} from spreadsheet already exists.")
+     #  print(f"    {len(shrt_desc)} : {shrt_desc}")
+     #  print(f"    {len(full_desc)} : {full_desc}")
       
       #------------------------------------------------------------------
       #    Adding the financials information...
       #------------------------------------------------------------------
 
-      #fina_hash = zlib.crc32((acntno + instut + acntnm).encode("utf-8"))
-      #parse_func = desc_parse.use_parse_func(shrt_desc)
-
-      parsed_desc,parsed_dict = desc_parse.use_parse_func(shrt_desc)(shrt_desc)
-      parsed_ftxt = parsed_dict.get("ftxt","") # if "parse_desc_w_des_id" == parse_func.__name__  else ""
-      sdf.build_finance_lists(
+      sdf.add_to_finance_lists(
              instut, 
              acntno,  
              acntnm, 
              "BANK" if ("BANKS" == spreadsheet_ky) else "CCARD",
              adding_fininst, existing_fininst,
              adding_finaddr, existing_finaddr
-        )
+       )
 
       #Check if the financial is digital
       digitalnm = \
@@ -393,9 +325,9 @@ def build_db_from_sprsht(spreadsheet_ky : str = "CITIBANK",
              "DIGITAL",
              adding_fininst, existing_fininst,
              adding_finaddr, existing_finaddr
-          )
+         )
 
-     #---End of for loop 
+     #---End of spreadsheet for loop 
      #================================================================
 
      #If there are last remaining left over to add...

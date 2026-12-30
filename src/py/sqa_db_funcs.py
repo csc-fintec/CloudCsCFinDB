@@ -6,7 +6,7 @@
 import zlib
 import sys
 import os.path
-
+import pyparsing as pp
 from datetime import datetime
 from dotenv import load_dotenv
 
@@ -105,7 +105,7 @@ def execute_sql_script(sql_fname : str):
   Build the vendor information lists
  ------------------------------------------------------------------------
 """
-def build_vendor_lists(
+def add_to_vendor_lists(
              sps_shrt_desc: str,
              sps_full_desc: str,
              new_vendors: list[dict[str,any]],exs_vendors: set[int],
@@ -210,7 +210,7 @@ def build_vendor_lists(
   Build the financial information lists
  ------------------------------------------------------------------------
 """
-def build_finance_lists(
+def add_to_finance_lists(
              sps_instut: str, 
              sps_acntno: str, 
              sps_acntnm: str, 
@@ -513,7 +513,7 @@ def fix_vendors(table_name = "vendors"):
        if(desc_parse.is_digital(diginm)):
           print(f"!!! DIGITAL : {sdesc}")
           print(f"!!! DIGNAME : {diginm}")
-          build_finance_lists(
+          add_to_finance_lists(
              diginm, 
              diginm, 
              diginm, 
@@ -734,6 +734,92 @@ def fix_financials():
      sqa_session.commit()
 #======================================================================
 print("Done")
+"""
+ ------------------------------------------------------------------------
+  Fix a financial tables within the database
+ ------------------------------------------------------------------------
+"""
+def copy_db_to_db(src_to_trg_tables: str = "vendors:Vendors"):
+  """ Copy the contents of one database to another
+
+    Args:
+       src_to_trg_tables: Colon seperated table names to copy between
+
+    Returns:
+        True if success False if failure
+
+    Raises:
+        Nothing
+  """
+  print(f"Copy\nSource database {sdg.PG_SQA_URL}\n to \nTarget database {sdg.PG_SQA_URL1}...")
+
+  if None == sdg.PG_SQA_URL:
+    print(f"ERROR: The Source SqlAclchemy URL is not initialized.")
+    return False
+
+  if None == sdg.PG_SQA_URL1:
+    print(f"ERROR: The Target SqlAclchemy URL is not initialized.")
+    return False
+
+  print(f"  Creating source database engine {sdg.PG_SQA_URL}...")
+  sqa_src_engine = create_engine(sdg.PG_SQA_URL)
+  print(f"  Created source database engine.\n")
+
+  print(f"  Creating target database engine {sdg.PG_SQA_URL1}...")
+  sqa_trg_engine = create_engine(sdg.PG_SQA_URL1)
+  print(f"  Created target database engine.\n")
+
+  #Check for existence of the given tablename in database.
+  sqa_src_inspect = inspect(sqa_src_engine)
+  src_db_tables   = sqa_src_inspect.get_table_names()
+  print(f" Source database tables {src_db_tables}.\n")
+
+
+  sqa_trg_inspect = inspect(sqa_trg_engine)
+  trg_db_tables   = sqa_trg_inspect.get_table_names()
+  print(f" Target database tables {trg_db_tables}.\n")
+
+  tbl_wd  = pp.Word(pp.alphas + "_")
+  tbls    = tbl_wd("src_tbl") + \
+            pp.Literal(":").suppress()     + \
+            tbl_wd("trg_tbl")
+
+  tbls_parsed = tbls.parse_string(src_to_trg_tables).as_dict()
+  print(f"Copy tables {tbls_parsed}.\n")
+
+  if(not tbls_parsed["src_tbl"] in src_db_tables):
+    print(f"ERROR: Table {tbls_parsed["src_tbl"]} not in source database")
+    sys.exit(1)
+
+  if(not tbls_parsed["trg_tbl"] in trg_db_tables):
+    print(f"ERROR: Table {tbls_parsed["trg_tbl"]} not in target database")
+    sys.exit(1)
+
+  #trg_table = SQA.Table(tbls_parsed["src_tbl"],SQA.MetaData(),autoload_with=sqa_src_engine)
+  #finaddr_table = SQA.Table("financial_addresses",  SQA.MetaData(),autoload_with=sqa_engine)
+  
+  
+  src_table = SQA.Table(tbls_parsed["src_tbl"],SQA.MetaData(),autoload_with=sqa_src_engine)
+  trg_table = SQA.Table(tbls_parsed["trg_tbl"],SQA.MetaData(),autoload_with=sqa_trg_engine)
+  trg_hdrs = trg_table.columns.keys()
+
+  trg_data = []
+  with sqa_src_engine.connect() as sqa_conn:
+    src_rows = sqa_conn.execute(SQA.select(src_table)).fetchall()
+    print(f"Queried {len(src_rows)} rows from the {src_table.name} table.")
+    for src_row in src_rows:
+      trg_data.append({k: v for k,v in zip(trg_hdrs,src_row)})
+
+  #print(f"Target rows to add\n{trg_data}")
+  print(f"!!! Inserting {len(trg_data)} new data into the target database\n")
+
+  table_insert = SQA.insert(trg_table)
+  with sqa_trg_engine.begin() as sqa_conn:
+       sqa_conn.execute(table_insert, trg_data) 
+
+  print(f"!!! Inserted {len(trg_data)} new data into the database.")
+  print(f"!!! -------------------------------------------------------------------\n")
+
 
 """
 

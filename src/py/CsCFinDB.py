@@ -81,12 +81,21 @@ def create_cmdline_parser():
                  action="store",
                  help="Fix a database table. E.g. the addresses in the vendor table in the database."
                 )
-    
     p.add_option("-b","--build_vendors",
                  dest="bld_vendors",
                  action="store_true",
                  default=False,
                  help="Build the vendors table from the given spreadsheet."
+                )
+    p.add_option("-d","--db_name",
+                 dest="db_name",
+                 action="store",
+                 help="Use the given database name"
+                )
+    p.add_option("--transfer_to",
+                 dest="to_db_name",
+                 action="store",
+                 help="transfer to this database name"
                 )
     return p
 #===========================================================================
@@ -102,6 +111,8 @@ if __name__ == "__main__":
 
     if (0     == len(args))        and \
        (None  == opts.sql_fname)   and \
+       (None  == opts.db_name)   and \
+       (None  == opts.to_db_name)   and \
        (None  == opts.qry_tname)   and \
        (None  == opts.tst_table)   and \
        (None  == opts.fix_table)   and \
@@ -112,11 +123,12 @@ if __name__ == "__main__":
 
     spsht_name = ""
     
-    r_q_t_x  = True if ((None  != opts.sql_fname) or
-                        (None  != opts.qry_tname) or
-                        (None  != opts.tst_table) or 
-                        (None  != opts.fix_table)) else False
-    if(not r_q_t_x):
+    r_q_t_x_ta  = True if ((None != opts.sql_fname) or
+                          (None  != opts.qry_tname) or
+                          (None  != opts.tst_table) or 
+                          (None  != opts.to_db_name) or 
+                          (None  != opts.fix_table)) else False
+    if(not r_q_t_x_ta):
       if (len(args) < 1) and not opts.all_sprshts:
        print("Error: Must specify spreadsheet name or use -all_spreadsheets option. Type -h for usage")
        sys.exit(1)
@@ -132,7 +144,9 @@ if __name__ == "__main__":
          print(f"Spreadsheet name : {spsht_name}")
 
     if((0     != len(args))         or  \
-       (True  == opts.all_sprshts)) and r_q_t_x:
+       (True  == opts.all_sprshts)) and r_q_t_x_ta:
+        print(f" num args {len(args)} : args {args}")
+        print(f" ops.all_sprshts {opts.all_sprshts}")
         print(f"Error: Do not specify spreadsheet name or -a option with -r or -q or -t option. Type -h for usage")
         sys.exit(1)
 
@@ -140,7 +154,10 @@ if __name__ == "__main__":
     gg.goog_init()
 
     #Initialize the SqlAlchemy information
-    sdg.sqa_init()
+    if(opts.db_name):
+      sdg.sqa_init(opts.db_name)
+    else:
+      sdg.sqa_init()
 
     #Query Table
     if(opts.qry_tname):
@@ -150,13 +167,31 @@ if __name__ == "__main__":
     elif(opts.tst_table):
       sdf.test_table_contents(opts.tst_table)
 
-    #Fix table
-    elif(opts.fix_table):
-      sdf.fix_vendor_addresses(opts.fix_table)
-
     #Run a sql file name
     elif(opts.sql_fname):
       sdf.execute_sql_script(opts.sql_fname)
+
+    #Transfer between databases 
+    elif(opts.to_db_name):
+      if not opts.db_name:
+        print(f"ERROR: Must specify use -d to specify source database to use with -transfer_to option.")
+        sys.exit(1)
+      sdg.sqa_init(opts.to_db_name)
+      print(f"!!!")
+      print(f"!!! ====================================================================")
+      print(f"!!! Transfer information in database:")
+      print(f"!!!    {opts.db_name} -> {opts.to_db_name}")
+      print(f"!!! ====================================================================")
+      sdf.copy_db_to_db()
+
+    #Fix table
+    elif(opts.fix_table):
+      if("vendors" == opts.fix_table.lower()):
+        sdf.fix_vendors(opts.fix_table)
+      elif("financials" == opts.fix_table.lower()):
+        sdf.fix_financials()
+      else:
+        print(f"ERROR: {opts.fix_table} is an unknown table name to fix. Use Vendors or Financials")
 
     #Build vendor tables
     elif(opts.bld_vendors):
